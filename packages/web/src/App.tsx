@@ -1,129 +1,154 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { Card } from '@orient/schema';
-import { nextjsGoldenCard } from '@orient/fixtures/cards';
 import { Shell, type ShellView } from './components/layout/Shell.js';
 import { RepositoryTree, type TreeNode } from './components/tree/RepositoryTree.js';
 import { CardPanel } from './components/card/CardPanel.js';
 import { CodeDrawer } from './components/drawer/CodeDrawer.js';
 import { CommandPalette, type CommandPaletteItem } from './components/palette/CommandPalette.js';
-import { OverviewScreen } from './components/screens/OverviewScreen.js';
-import { ContainerDiagram } from './components/diagrams/ContainerDiagram.js';
-import { InboxScreen } from './components/screens/InboxScreen.js';
-import { ActivityScreen } from './components/screens/ActivityScreen.js';
+import { OverviewScreen, type OverviewFinding, type OverviewStats } from './components/screens/OverviewScreen.js';
+import { InboxScreen, type InboxItem } from './components/screens/InboxScreen.js';
+import { ActivityScreen, type AgentSessionActivity } from './components/screens/ActivityScreen.js';
+import { api, agentColor, findNode, listFolders, isUndescribed, type RepoTree, type RepoTreeNode } from './api.js';
 
-const INITIAL_TREE_DATA: TreeNode[] = [
-  {
-    id: 'root',
-    name: 'acme-commerce',
-    path: '',
-    isFolder: true,
-    role: 'entrypoint',
-    status: 'Fresh',
-    children: [
-      {
-        id: 'src',
-        name: 'src',
-        path: 'src',
-        isFolder: true,
-        children: [
-          {
-            id: 'src-auth',
-            name: 'auth',
-            path: 'src/auth',
-            isFolder: true,
-            role: 'routes',
-            fileCount: 3,
-            status: 'Fresh',
-            agentColor: 'var(--agent-coral)',
-            children: [
-              { id: 'src-auth-routes', name: 'routes.ts', path: 'src/auth/routes.ts', isFolder: false },
-              { id: 'src-auth-jwt', name: 'jwt.ts', path: 'src/auth/jwt.ts', isFolder: false }
-            ]
-          },
-          {
-            id: 'src-controllers',
-            name: 'controllers',
-            path: 'src/controllers',
-            isFolder: true,
-            role: 'controllers',
-            fileCount: 4,
-            status: 'Fresh',
-            children: [
-              { id: 'src-controllers-auth', name: 'authController.ts', path: 'src/controllers/authController.ts', isFolder: false }
-            ]
-          },
-          {
-            id: 'src-billing',
-            name: 'billing',
-            path: 'src/billing',
-            isFolder: true,
-            role: 'services',
-            fileCount: 2,
-            status: 'Outdated',
-            children: [
-              { id: 'src-billing-stripe', name: 'stripe.ts', path: 'src/billing/stripe.ts', isFolder: false }
-            ]
-          }
-        ]
-      },
-      {
-        id: 'noise',
-        name: 'node_modules, dist, .turbo',
-        path: 'noise',
-        isFolder: true,
-        isNoise: true
-      }
-    ]
-  }
-];
+const REFRESH_MS = 10_000;
 
-const SAMPLE_CODE_SNIPPETS: Record<string, string> = {
-  'src/auth/routes.ts': `import { FastifyInstance } from 'fastify';
-import { verifyJwtToken, createSessionToken } from './jwt.js';
+function toTreeNode(node: RepoTreeNode): TreeNode {
+  return {
+    id: node.id || 'root',
+    name: node.name,
+    path: node.path,
+    isFolder: node.isFolder,
+    role: node.role,
+    fileCount: node.isFolder ? node.fileCount : undefined,
+    status: node.hasCard ? node.status : undefined,
+    agentColor: node.agentName ? agentColor(node.agentName) : undefined,
+    children: node.children?.map(toTreeNode)
+  };
+}
 
-export async function authRoutes(app: FastifyInstance) {
-  // Login endpoint with brute-force rate limit protection
-  app.post('/auth/login', async (request, reply) => {
-    const { username, password } = request.body as any;
-    if (!username || !password) {
-      return reply.status(400).send({ error: 'Missing credentials' });
+function relativeTime(iso: string): string {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
+}
+
+function languagesOf(root: RepoTreeNode): string[] {
+  const byExt: Record<string, string> = {
+    ts: 'TypeScript', tsx: 'TypeScript', js: 'JavaScript', jsx: 'JavaScript', mjs: 'JavaScript', py: 'Python',
+    go: 'Go', rs: 'Rust', java: 'Java', kt: 'Kotlin', rb: 'Ruby', php: 'PHP', cs: 'C#', swift: 'Swift', dart: 'Dart',
+    c: 'C', cpp: 'C++', css: 'CSS', scss: 'CSS', html: 'HTML', sql: 'SQL', sh: 'Shell'
+  };
+  const counts = new Map<string, number>();
+  const walk = (n: RepoTreeNode): void => {
+    if (!n.isFolder) {
+      const lang = byExt[n.name.split('.').pop()?.toLowerCase() ?? ''];
+      if (lang) counts.set(lang, (counts.get(lang) ?? 0) + 1);
     }
-    const token = createSessionToken(username);
-    return { token, status: 'authenticated' };
-  });
-
-  app.post('/auth/refresh', async (request, reply) => {
-    const auth = request.headers.authorization;
-    if (!auth) return reply.status(401).send({ error: 'Missing token' });
-    return { status: 'refreshed' };
-  });
+    n.children?.forEach(walk);
+  };
+  walk(root);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([l]) => l);
 }
-`,
-  'src/auth/jwt.ts': `import crypto from 'node:crypto';
 
-export function createSessionToken(userId: string): string {
-  const secret = process.env.JWT_SECRET || 'dev_secret_key';
-  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-  const payload = Buffer.from(JSON.stringify({ sub: userId, iat: Date.now() })).toString('base64url');
-  const signature = crypto.createHmac('sha256', secret).update(\`\${header}.\${payload}\`).digest('base64url');
-  return \`\${header}.\${payload}.\${signature}\`;
+/** Shown when the selected path has no card yet. */
+function NoCardPanel({
+  node,
+  onOpenFile
+}: {
+  node: RepoTreeNode | undefined;
+  onOpenFile: (path: string) => void;
+}): React.JSX.Element {
+  const label = node?.path || 'repository root';
+  return (
+    <div className="bg-surface border border-border rounded-card p-6 space-y-4 font-ui" data-testid="no-card-panel">
+      <div>
+        <h2 className="font-code text-lg font-semibold text-text">{label}</h2>
+        <p className="text-xs font-mono text-text-faint mt-1">
+          {node?.isFolder ? `${node.fileCount ?? 0} files` : 'file'} · not described yet
+        </p>
+      </div>
+      <p className="text-sm text-text-muted leading-relaxed">
+        No agent has described this {node?.isFolder === false ? 'file' : 'folder'} yet. Ask your coding agent (connected
+        with <code className="font-code text-accent">orient init</code>) to explain it with the Orient{' '}
+        <code className="font-code">report</code> tool, for example:
+      </p>
+      <pre className="text-xs font-code bg-surface-2 border border-border rounded-control p-3 whitespace-pre-wrap text-text">
+        {`Describe ${label} with the orient report tool: its purpose, its role, and why it exists.`}
+      </pre>
+      {node && !node.isFolder && (
+        <button
+          onClick={() => onOpenFile(node.path)}
+          className="px-3 py-1.5 text-xs rounded-control border border-border hover:bg-surface-2 text-text"
+        >
+          View source
+        </button>
+      )}
+    </div>
+  );
 }
-`
-};
 
 export function App(): React.JSX.Element {
-  const [currentCard, setCurrentCard] = useState<Card>(nextjsGoldenCard);
+  const [tree, setTree] = useState<RepoTree | null>(null);
+  const [cards, setCards] = useState<Card[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [repoRoot, setRepoRoot] = useState<string>('');
+
+  const [selectedPath, setSelectedPath] = useState<string>('');
+  const [currentCard, setCurrentCard] = useState<Card | null | undefined>(undefined);
+
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
   const [focusStepIndex, setFocusStepIndex] = useState<number>(0);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState<boolean>(false);
   const [isDarkTheme, setIsDarkTheme] = useState<boolean>(true);
-  const [activeView, setActiveView] = useState<ShellView>('explore');
+  const [activeView, setActiveView] = useState<ShellView>('overview');
 
-  // Code Drawer State
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [drawerPath, setDrawerPath] = useState<string>('');
   const [drawerCode, setDrawerCode] = useState<string>('');
-  const [drawerRange, setDrawerRange] = useState<[number, number] | undefined>(undefined);
+
+  const selectedRef = useRef(selectedPath);
+  selectedRef.current = selectedPath;
+
+  const refresh = useCallback(async (): Promise<void> => {
+    if (!api.hasToken()) {
+      setLoadError('This page has no session token. Open Orient with `orient open` in your repository and use the URL it prints.');
+      return;
+    }
+    try {
+      const [t, c] = await Promise.all([api.tree(), api.cards()]);
+      setTree(t);
+      setCards(c);
+      setLoadError(null);
+      const sel = c.find((card) => card.path === selectedRef.current);
+      setCurrentCard((prev) => (prev === undefined ? prev : sel ?? null));
+    } catch (err) {
+      setLoadError((err as Error).message);
+    }
+  }, []);
+
+  // Initial load, periodic refresh (cards can be written by another process), live events.
+  useEffect(() => {
+    void refresh();
+    if (api.hasToken()) {
+      api.health().then((h) => setRepoRoot(h.repoRoot), () => undefined);
+    }
+    const timer = window.setInterval(() => void refresh(), REFRESH_MS);
+    const onFocus = (): void => void refresh();
+    window.addEventListener('focus', onFocus);
+    let events: EventSource | undefined;
+    if (api.hasToken()) {
+      events = api.events();
+      events.addEventListener('card.updated', onFocus);
+      events.addEventListener('report.received', onFocus);
+    }
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      events?.close();
+    };
+  }, [refresh]);
 
   // Global keybindings: Cmd+K for palette, F for Focus Mode
   useEffect(() => {
@@ -131,12 +156,16 @@ export function App(): React.JSX.Element {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         setIsCommandPaletteOpen((prev) => !prev);
-      } else if (e.key.toLowerCase() === 'f' && !['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) {
+      } else if (
+        e.key.toLowerCase() === 'f' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)
+      ) {
         e.preventDefault();
         setIsFocusMode((prev) => !prev);
       }
     };
-
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, []);
@@ -149,87 +178,187 @@ export function App(): React.JSX.Element {
     });
   };
 
-  const handleSelectTreeNode = (node: TreeNode): void => {
-    if (node.path === 'src/auth' || node.path === 'src/auth/routes.ts') {
-      setCurrentCard({
-        ...nextjsGoldenCard,
-        id: 'card:folder:src/auth',
-        path: 'src/auth',
-        derived: {
-          ...nextjsGoldenCard.derived,
-          keyFiles: [
-            { path: 'src/auth/routes.ts', reason: 'Authentication API routes and endpoints' },
-            { path: 'src/auth/jwt.ts', reason: 'JWT session signing and verification' }
-          ]
+  const selectPath = useCallback(
+    (path: string): void => {
+      setSelectedPath(path);
+      const known = cards.find((c) => c.path === path);
+      setCurrentCard(known ?? null);
+      // Fetch the live card (fresh state) in the background.
+      api.card(path).then(
+        (card) => {
+          if (selectedRef.current === path) setCurrentCard(card);
         },
-        authored: {
-          ...nextjsGoldenCard.authored,
-          purpose: 'Authentication subsystem managing user login, JWT sessions, and password recovery.',
-          role: 'routes',
-          oneThing: 'Always verify JWT bearer token before executing protected route logic.',
-          conventions: ['Enforce rate limiting on login attempts', 'Export handlers as async functions']
-        }
-      });
-    } else if (node.path === 'src/billing') {
-      setCurrentCard({
-        ...nextjsGoldenCard,
-        id: 'card:folder:src/billing',
-        path: 'src/billing',
-        state: 'Outdated',
-        authored: {
-          ...nextjsGoldenCard.authored,
-          purpose: 'Payment processing subsystem managing Stripe webhooks and invoices.',
-          role: 'services',
-          oneThing: 'Always verify Stripe webhook signatures before processing events.'
-        }
-      });
-    } else {
-      setCurrentCard({
-        ...nextjsGoldenCard,
-        id: `card:node:${node.path || 'root'}`,
-        path: node.path
-      });
-    }
+        () => undefined
+      );
+    },
+    [cards]
+  );
+
+  const navigate = (path: string): void => {
+    selectPath(path);
+    setActiveView('explore');
   };
 
-  const handleOpenFileInDrawer = (filePath: string, range?: [number, number]): void => {
+  const handleOpenFileInDrawer = (filePath: string): void => {
     setDrawerPath(filePath);
-    setDrawerCode(
-      SAMPLE_CODE_SNIPPETS[filePath] ||
-        `// Source preview for: ${filePath}\n\nexport const module = {\n  path: "${filePath}",\n  verified: true\n};\n`
-    );
-    setDrawerRange(range || [1, 10]);
+    setDrawerCode('Loading…');
     setDrawerOpen(true);
+    api.code(filePath).then(
+      (res) => setDrawerCode(res.content),
+      (err: Error) => setDrawerCode(`// Unable to load ${filePath}: ${err.message}`)
+    );
   };
 
-  const paletteItems: CommandPaletteItem[] = [
-    { id: 'auth', label: 'src/auth (routes)', path: 'src/auth', type: 'card', category: 'Folders' },
-    { id: 'billing', label: 'src/billing (services)', path: 'src/billing', type: 'card', category: 'Folders' },
-    { id: 'controllers', label: 'src/controllers (controllers)', path: 'src/controllers', type: 'card', category: 'Folders' },
-    { id: 'task-search', label: 'Task Search: "add rate limit to login"', type: 'task', category: 'Search' },
-    { id: 'filter-outdated', label: 'Filter: Outdated cards (1)', type: 'status', category: 'Filter' }
+  const handleOpenEditor = (p: string): void => {
+    if (!repoRoot) return;
+    window.location.href = `vscode://file/${repoRoot}/${p}`;
+  };
+
+  // ---- Derived views --------------------------------------------------------
+  const folders = useMemo(() => (tree ? listFolders(tree) : []), [tree]);
+  const topFolders = useMemo(() => (tree?.children ?? []).filter((c) => c.isFolder), [tree]);
+  const cardByPath = useMemo(() => new Map(cards.map((c) => [c.path, c])), [cards]);
+  const outdatedCards = cards.filter((c) => c.state === 'Outdated');
+  const agentNames = [...new Set(cards.map((c) => c.meta.agent?.name).filter((n): n is string => Boolean(n)))];
+
+  const stats: OverviewStats = useMemo(() => {
+    const described = folders.filter((f) => f.hasCard);
+    return {
+      described: described.length,
+      fresh: described.filter((f) => f.status === 'Fresh').length,
+      outdated: described.filter((f) => f.status === 'Outdated').length,
+      unreported: topFolders.filter((f) => !f.hasCard).length
+    };
+  }, [folders, topFolders]);
+
+  const findings: OverviewFinding[] = [
+    ...outdatedCards.map((c) => ({ id: `out:${c.path}`, title: 'Description is outdated', path: c.path || '/', severity: 'warn' as const })),
+    ...topFolders
+      .filter((f) => !f.hasCard)
+      .sort((a, b) => (b.fileCount ?? 0) - (a.fileCount ?? 0))
+      .slice(0, 3)
+      .map((f) => ({ id: `new:${f.path}`, title: `Not described (${f.fileCount ?? 0} ${f.fileCount === 1 ? 'file' : 'files'})`, path: f.path, severity: 'info' as const }))
+  ].slice(0, 5);
+
+  const inboxItems: InboxItem[] = [
+    ...outdatedCards.map((c) => ({
+      id: `outdated:${c.path}:${c.version}`,
+      type: 'outdated' as const,
+      path: c.path || '/',
+      title: 'Outdated card',
+      description: `Files under ${c.path || 'the repository'} changed after ${c.meta.agent?.name ?? 'the author'} described it. The description may no longer be true.`,
+      recency: relativeTime(c.meta.updatedAt),
+      severity: 'high' as const
+    })),
+    ...cards
+      .filter((c) => isUndescribed(c))
+      .map((c) => ({
+        id: `empty:${c.path}`,
+        type: 'unreported' as const,
+        path: c.path || '/',
+        title: 'Card has no description',
+        description: 'An agent reported this path but did not say what it is for.',
+        recency: relativeTime(c.meta.updatedAt),
+        severity: 'medium' as const
+      })),
+    ...topFolders
+      .filter((f) => !f.hasCard)
+      .map((f) => ({
+        id: `unreported:${f.path}`,
+        type: 'unreported' as const,
+        path: f.path,
+        title: 'Folder not described',
+        description: `${f.fileCount ?? 0} files with no card. Ask your agent to describe this folder.`,
+        recency: '',
+        severity: 'low' as const
+      }))
   ];
 
-  const handleSelectPaletteItem = (item: CommandPaletteItem): void => {
-    if (item.path) {
-      handleSelectTreeNode({
-        id: item.id,
-        name: item.path.split('/').pop() || item.path,
-        path: item.path,
-        isFolder: true
-      });
-      setActiveView('explore');
-    }
-  };
+  const agents: AgentSessionActivity[] = agentNames
+    .map((name) => {
+      const theirs = cards
+        .filter((c) => c.meta.agent?.name === name)
+        .sort((a, b) => b.meta.updatedAt.localeCompare(a.meta.updatedAt));
+      const latest = theirs[0];
+      return {
+        agentName: name,
+        agentColor: agentColor(name),
+        currentTask: latest?.meta.origin?.promptSummary || 'No task summary reported',
+        touchedPaths: theirs.slice(0, 6).map((c) => c.path || '/'),
+        lastActive: latest ? relativeTime(latest.meta.updatedAt) : ''
+      };
+    })
+    .sort((a, b) => a.lastActive.localeCompare(b.lastActive));
 
-  const startHereCards = ['root', 'src/auth', 'src/controllers', 'src/billing'];
+  const latestReport = [...cards].sort((a, b) => b.meta.updatedAt.localeCompare(a.meta.updatedAt))[0];
+  const statusLine = latestReport?.meta.agent
+    ? `${latestReport.meta.agent.name} described ${latestReport.path || 'the repository'} · ${relativeTime(latestReport.meta.updatedAt)}`
+    : 'No agent reports yet';
+
+  const paletteItems: CommandPaletteItem[] = folders.map((f) => ({
+    id: f.path,
+    label: f.role ? `${f.path} (${f.role})` : f.path,
+    path: f.path,
+    type: 'card' as const,
+    category: f.hasCard ? 'Described folders' : 'Folders'
+  }));
+
+  // Focus mode walks the root, then top-level folders.
+  const focusPaths = ['', ...topFolders.map((f) => f.path)];
+  useEffect(() => {
+    if (isFocusMode) selectPath(focusPaths[focusStepIndex] ?? '');
+  }, [isFocusMode, focusStepIndex]);
+
+  const treeData = useMemo((): TreeNode[] => {
+    if (!tree) return [];
+    const root = toTreeNode(tree);
+    if (tree.noiseCount) {
+      root.children = [
+        ...(root.children ?? []),
+        { id: 'noise', name: `${tree.noiseCount} dependency, build & lock files hidden`, path: 'noise', isFolder: true, isNoise: true }
+      ];
+    }
+    return [root];
+  }, [tree]);
+
+  const renderCard = (onNext?: () => void): React.JSX.Element =>
+    currentCard ? (
+      <CardPanel
+        key={`${currentCard.path}:${currentCard.version}`}
+        card={currentCard}
+        onOpenFile={handleOpenFileInDrawer}
+        onOpenEditor={repoRoot ? handleOpenEditor : undefined}
+        onNextCard={onNext}
+      />
+    ) : (
+      <NoCardPanel node={tree ? findNode(tree, selectedPath) : undefined} onOpenFile={handleOpenFileInDrawer} />
+    );
+
+  // ---- Loading / error states ----------------------------------------------
+  if (!tree) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-bg text-text font-ui p-8" data-testid="app-loading">
+        <div className="max-w-md text-center space-y-3">
+          <h1 className="text-lg font-semibold">Orient</h1>
+          <p className="text-sm text-text-muted" data-testid="load-error">
+            {loadError ?? 'Mapping repository…'}
+          </p>
+          {loadError && api.hasToken() && (
+            <button onClick={() => void refresh()} className="px-3 py-1.5 text-xs rounded-control bg-accent text-white">
+              Retry
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <Shell
-      projectName="acme-commerce"
-      branchName="main"
-      activeAgentsCount={2}
-      outdatedCount={1}
+      projectName={tree.name}
+      branchName={tree.branch || tree.commit.slice(0, 7)}
+      activeAgentsCount={agentNames.length}
+      outdatedCount={outdatedCards.length}
       isFocusMode={isFocusMode}
       onToggleFocusMode={() => setIsFocusMode((prev) => !prev)}
       onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
@@ -237,14 +366,19 @@ export function App(): React.JSX.Element {
       isDarkTheme={isDarkTheme}
       activeView={activeView}
       onChangeView={setActiveView}
-      activeAgentStatus="Claude reported: src/auth updated (Fresh) · Stdio MCP connected"
+      activeAgentStatus={statusLine}
     >
-      {/* 1. If Focus Mode is Active */}
+      {loadError && (
+        <div className="px-4 py-1.5 text-xs bg-status-outdated-bg text-status-outdated-fg" role="status">
+          Lost contact with the Orient daemon: {loadError}
+        </div>
+      )}
       {isFocusMode ? (
         <div className="flex-1 flex flex-col items-center justify-start p-6 overflow-y-auto">
-          {/* Start Here Progress Bar */}
           <div className="w-full max-w-2xl flex items-center justify-between pb-4 mb-2 text-xs font-mono text-text-faint border-b border-border">
-            <span>FOCUS MODE · STEP {focusStepIndex + 1} OF {startHereCards.length}</span>
+            <span>
+              FOCUS MODE · STEP {focusStepIndex + 1} OF {focusPaths.length}
+            </span>
             <div className="flex items-center gap-2">
               <button
                 data-testid="focus-back-btn"
@@ -256,119 +390,75 @@ export function App(): React.JSX.Element {
               </button>
               <button
                 data-testid="focus-next-btn"
-                disabled={focusStepIndex >= startHereCards.length - 1}
-                onClick={() => setFocusStepIndex((i) => Math.min(startHereCards.length - 1, i + 1))}
+                disabled={focusStepIndex >= focusPaths.length - 1}
+                onClick={() => setFocusStepIndex((i) => Math.min(focusPaths.length - 1, i + 1))}
                 className="px-2 py-1 rounded bg-accent text-white disabled:opacity-40"
               >
                 Next
               </button>
             </div>
           </div>
-
           <div className="w-full max-w-2xl">
-            <CardPanel
-              card={currentCard}
-              onOpenFile={handleOpenFileInDrawer}
-              onOpenEditor={(p) => alert(`Open in editor: ${p}`)}
-              onNextCard={() => setFocusStepIndex((i) => (i + 1) % startHereCards.length)}
-            />
+            {renderCard(() => setFocusStepIndex((i) => (i + 1) % focusPaths.length))}
           </div>
         </div>
       ) : activeView === 'overview' ? (
-        /* 2. Overview Screen with Container Diagram */
-        <div className="flex-1 overflow-y-auto space-y-6">
-          <OverviewScreen
-            repoCard={nextjsGoldenCard}
-            onNavigateToCard={(p) => {
-              handleSelectTreeNode({ id: p, name: p, path: p, isFolder: true });
-              setActiveView('explore');
-            }}
-            onStartExploring={() => {
-              handleSelectTreeNode({ id: 'src-auth', name: 'auth', path: 'src/auth', isFolder: true });
-              setActiveView('explore');
-            }}
-          />
-          <div className="max-w-5xl mx-auto px-8 pb-12">
-            <ContainerDiagram
-              onSelectNode={(nodeId) => {
-                if (nodeId === 'auth') {
-                  handleSelectTreeNode({ id: 'src-auth', name: 'auth', path: 'src/auth', isFolder: true });
-                  setActiveView('explore');
-                }
-              }}
-            />
-          </div>
-        </div>
+        <OverviewScreen
+          repoName={tree.name}
+          repoCard={cardByPath.get('') ?? null}
+          topFolders={topFolders}
+          languages={languagesOf(tree)}
+          stats={stats}
+          findings={findings}
+          onNavigateToCard={(p) => navigate(p === '/' ? '' : p)}
+          onStartExploring={() => navigate(topFolders[0]?.path ?? '')}
+        />
       ) : activeView === 'inbox' ? (
-        /* 3. Review Inbox Screen */
-        <InboxScreen
-          onReviewPath={(p) => {
-            handleSelectTreeNode({ id: p, name: p, path: p, isFolder: true });
-            setActiveView('explore');
-          }}
-        />
+        <InboxScreen items={inboxItems} onReviewPath={(p) => navigate(p === '/' ? '' : p)} />
       ) : activeView === 'activity' ? (
-        /* 4. Active Agents Activity Screen */
-        <ActivityScreen
-          onSelectPath={(p) => {
-            handleSelectTreeNode({ id: p, name: p, path: p, isFolder: true });
-            setActiveView('explore');
-          }}
-        />
+        <ActivityScreen agents={agents} onSelectPath={(p) => navigate(p === '/' ? '' : p)} />
       ) : (
-        /* 5. Explorer Standard View: Tree on Left + Card on Right */
         <div className="flex flex-1 overflow-hidden">
           <div className="w-72 flex-shrink-0">
             <RepositoryTree
-              data={INITIAL_TREE_DATA}
-              selectedPath={currentCard.path}
-              onSelectNode={handleSelectTreeNode}
-              onOpenEditor={(p) => alert(`Open in editor: ${p}`)}
-              onMarkReviewed={(p) => alert(`Mark reviewed: ${p}`)}
+              data={treeData}
+              selectedPath={selectedPath}
+              onSelectNode={(node) => {
+                if (node.isNoise) return;
+                if (!node.isFolder && !cardByPath.has(node.path)) {
+                  setSelectedPath(node.path);
+                  setCurrentCard(null);
+                  return;
+                }
+                selectPath(node.path);
+              }}
+              onOpenEditor={repoRoot ? handleOpenEditor : undefined}
             />
           </div>
-
           <div className="flex-1 p-6 overflow-y-auto flex justify-center">
             <div className="w-full max-w-3xl">
-              <CardPanel
-                card={currentCard}
-                onOpenFile={handleOpenFileInDrawer}
-                onOpenEditor={(p) => alert(`Open in editor: ${p}`)}
-                onNextCard={() => {
-                  handleSelectTreeNode({
-                    id: 'src-auth',
-                    name: 'auth',
-                    path: 'src/auth',
-                    isFolder: true
-                  });
-                }}
-              />
+              {renderCard(() => {
+                const idx = folders.findIndex((f) => f.path === selectedPath);
+                const next = folders[idx + 1] ?? folders[0];
+                if (next) selectPath(next.path);
+              })}
             </div>
           </div>
         </div>
       )}
 
-      {/* Code Preview Drawer */}
-      <CodeDrawer
-        isOpen={drawerOpen}
-        filePath={drawerPath}
-        code={drawerCode}
-        highlightRange={drawerRange}
-        onClose={() => setDrawerOpen(false)}
-      />
+      <CodeDrawer isOpen={drawerOpen} filePath={drawerPath} code={drawerCode} onClose={() => setDrawerOpen(false)} />
 
-      {/* Cmd+K Command Palette */}
       <CommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
         items={paletteItems}
-        onSelectItem={handleSelectPaletteItem}
+        onSelectItem={(item) => {
+          if (item.path !== undefined) navigate(item.path);
+          setIsCommandPaletteOpen(false);
+        }}
         onToggleFocusMode={() => setIsFocusMode((prev) => !prev)}
         onToggleTheme={handleToggleTheme}
-        onTaskSearch={(q) => {
-          setIsCommandPaletteOpen(false);
-          alert(`Executing BM25 task search for: "${q}"`);
-        }}
       />
     </Shell>
   );

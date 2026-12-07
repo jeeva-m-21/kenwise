@@ -8,6 +8,7 @@ import {
   applyCardUpdate,
   createSkeletonCard,
   fingerprintPath,
+  scanGitRepository,
   agentColorFor,
   upsertCardRecord,
   saveCardToDisk,
@@ -300,29 +301,31 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
   const reportHandler = async (args: Record<string, unknown>): Promise<McpToolResponse> => {
     const parsedReport = ReportSchema.parse(args.report as Report);
 
-    // Scan known files in repo
+    // Known files: git's view of the repo (tracked + untracked, honouring
+    // .gitignore). Fall back to a filesystem walk outside a git repository.
     const knownFiles = new Set<string>();
-    function walkDir(dir: string, base: string) {
-      if (!fs.existsSync(dir)) return;
-      const entries = fs.readdirSync(dir, { withFileTypes: true });
-      for (const e of entries) {
-        if (e.name === 'node_modules' || e.name === '.git' || e.name === '.project') continue;
-        const rel = path.join(base, e.name).replace(/\\/g, '/');
-        if (e.isDirectory()) {
-          walkDir(path.join(dir, e.name), rel);
-        } else {
-          knownFiles.add(rel);
+    try {
+      const scan = await scanGitRepository(repoRoot);
+      for (const f of scan.files.keys()) knownFiles.add(f);
+    } catch {
+      const walkDir = (dir: string, base: string): void => {
+        if (!fs.existsSync(dir)) return;
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+          if (e.name === 'node_modules' || e.name === '.git' || e.name === '.project') continue;
+          const rel = path.join(base, e.name).replace(/\\/g, '/');
+          if (e.isDirectory()) walkDir(path.join(dir, e.name), rel);
+          else knownFiles.add(rel);
         }
-      }
+      };
+      walkDir(repoRoot, '');
     }
-    walkDir(repoRoot, '');
 
     const outcome = validateAgentReport(parsedReport, {
       repoRoot,
       knownFiles
     });
 
-    if (!outcome.result.accepted) {
+    if (outcome.result.acceptedItems.length === 0) {
       auditLogger.log({
         timestamp: new Date().toISOString(),
         eventType: 'validation_failure',
@@ -403,7 +406,8 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
             color: update.card.meta.agent?.color ?? agentColorFor(parsedReport.agent.name)
           },
           confidence: item.confidence ?? update.card.meta.confidence,
-          anchor: { ...update.card.meta.anchor, commit: parsedReport.anchor.commit, tree: fingerprint }
+          anchor: { ...update.card.meta.anchor, commit: parsedReport.anchor.commit, tree: fingerprint },
+          origin: { commit: parsedReport.anchor.commit, promptSummary: outcome.sanitizedReport.taskSummary }
         }
       };
       upsertCardRecord(orientDb, anchored);
@@ -443,8 +447,22 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
 
   server.tool(
     'report',
-    'Submit agent work updates with hard gate validation',
-    { report: z.any().describe('Agent report object') },
+    'Describe folders or files you created or changed so the developer (and future agents) understand them. ' +
+      'Call after finishing a change. Each item: path (relative to repo root), kind (created|modified|removed|moved), ' +
+      'purpose (<=140 chars: what it is for), why (<=200 chars: why it exists / design reason), role ' +
+      '(e.g. routes, services, models, ui-components, utils, config, tests, scripts, docs, entrypoint, other). ' +
+      'Paths that do not exist are rejected; the rest are recorded.',
+    {
+      report: z
+        .object({
+          agent: z.object({ name: z.string(), sessionId: z.string().optional() }),
+          taskSummary: z.string().max(140).describe('One line: what you just did'),
+          anchor: z.object({ commit: z.string().describe('Output of git rev-parse HEAD') }),
+          items: z.array(z.object({ path: z.string() }).passthrough()).min(1)
+        })
+        .passthrough()
+        .describe('Agent report')
+    },
     async (args) => {
       return reportHandler(args as Record<string, unknown>);
     }

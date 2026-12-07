@@ -50,11 +50,18 @@ const LANGUAGE_BY_EXT: Record<string, string> = {
 
 const AGENT_COLORS = [
   'var(--agent-coral)',
-  'var(--agent-teal)',
+  'var(--agent-green)',
   'var(--agent-violet)',
   'var(--agent-amber)',
-  'var(--agent-sky)'
+  'var(--agent-cyan)',
+  'var(--agent-magenta)'
 ];
+
+const TEST_FILE = /(^|\/)(tests?|__tests__|spec)\/|\.(test|spec)\.[a-z]+$|_test\.(py|go)$|(^|\/)test_[^/]+\.py$/i;
+
+export function isTestFile(filePath: string): boolean {
+  return TEST_FILE.test(filePath);
+}
 
 function normalizePath(p: string): string {
   return p.replace(/\\/g, '/').replace(/^\.?\/+/, '').replace(/\/+$/, '');
@@ -91,7 +98,8 @@ export function buildRepoTree(repoName: string, files: Iterable<string>, cards: 
 
   for (const raw of files) {
     const filePath = normalizePath(raw);
-    if (!filePath) continue;
+    // Orient's own card store is not part of the project being mapped.
+    if (!filePath || filePath === '.project' || filePath.startsWith('.project/')) continue;
     if (classifyNoisePath(filePath)) {
       root.noiseCount! += 1;
       continue;
@@ -150,6 +158,7 @@ export function createSkeletonCard(options: SkeletonCardOptions): Card {
     .map(normalizePath)
     .filter((f) => !classifyNoisePath(f) && isUnder(f, cardPath));
   const now = new Date().toISOString();
+  const testPaths = covered.filter(isTestFile);
   return CardSchema.parse({
     id: `orient:${cardPath || '_root'}`,
     level: options.level,
@@ -164,8 +173,8 @@ export function createSkeletonCard(options: SkeletonCardOptions): Card {
       dependsOn: [],
       usedBy: [],
       surface: { routes: [], exports: [], envVars: [], tables: [], ports: [] },
-      tests: { present: false, paths: [] },
-      health: { lastChanged: now, todoCount: 0, hasTests: false }
+      tests: { present: testPaths.length > 0, paths: testPaths.slice(0, 20) },
+      health: { lastChanged: now, todoCount: 0, hasTests: testPaths.length > 0 }
     },
     authored: {
       purpose: '',
@@ -181,7 +190,7 @@ export function createSkeletonCard(options: SkeletonCardOptions): Card {
       agent: options.agent
         ? { name: options.agent.name, sessionId: options.agent.sessionId, color: agentColorFor(options.agent.name) }
         : undefined,
-      confidence: 'low',
+      confidence: options.agent ? 'medium' : 'low',
       evidence: [],
       anchor: { commit: options.commit },
       pinned: false,

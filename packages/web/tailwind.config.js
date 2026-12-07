@@ -4,6 +4,11 @@ export default {
   darkMode: ['class', '[data-theme="dark"]'],
   theme: {
     extend: {
+      // Unmatched border utilities (e.g. `border-border/40`: opacity modifiers do
+      // not work on var() colours) fall back to this instead of currentColor.
+      borderColor: {
+        DEFAULT: 'var(--border)',
+      },
       colors: {
         bg: 'var(--bg)',
         surface: 'var(--surface)',

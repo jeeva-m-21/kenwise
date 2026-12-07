@@ -101,7 +101,7 @@ export function RepositoryTree({
             className="flex items-center gap-2 py-1.5 px-2 text-xs text-text-faint italic select-none"
           >
             <span>📁</span>
-            <span>{node.name} (dependencies & build artifacts)</span>
+            <span>{node.name}</span>
           </div>
         );
       }

@@ -2,6 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
+/**
+ * How an agent should launch the Orient MCP server. Uses this exact Node
+ * binary and CLI file, so it works without `orient` being on PATH (e.g. when
+ * running from a source checkout rather than a global npm install).
+ */
+export function orientMcpLaunch(): { command: string; args: string[] } {
+  const bin = path.join(import.meta.dirname, 'bin.js');
+  return fs.existsSync(bin) ? { command: process.execPath, args: [bin, 'mcp'] } : { command: 'orient', args: ['mcp'] };
+}
+
 export type SupportedAgent = 'claude' | 'cursor' | 'windsurf' | 'copilot' | 'aider';
 
 export interface ConfigModification {
@@ -102,7 +112,7 @@ export function generateAgentConfig(agent: SupportedAgent, repoRoot: string): Co
 
   switch (agent) {
     case 'claude':
-      relPath = '.claude/mcp.json';
+      relPath = '.mcp.json';
       break;
     case 'cursor':
       relPath = '.cursor/mcp.json';
@@ -138,10 +148,7 @@ export function generateAgentConfig(agent: SupportedAgent, repoRoot: string): Co
       ...baseJson,
       mcpServers: {
         ...(baseJson.mcpServers || {}),
-        orient: {
-          command: 'orient',
-          args: ['mcp']
-        }
+        orient: orientMcpLaunch()
       }
     };
     newContent = JSON.stringify(mergedJson, null, 2) + '\n';

@@ -87,11 +87,10 @@ describe('Agent Adapters & Config Manifest (SPRINT-8.1)', () => {
     );
     expect(updatedCursorConfig.mcpServers.existingTool).toBeDefined();
     expect(updatedCursorConfig.mcpServers.orient).toBeDefined();
-    expect(updatedCursorConfig.mcpServers.orient.command).toBe('orient');
-    expect(updatedCursorConfig.mcpServers.orient.args).toEqual(['mcp']);
+    expect(updatedCursorConfig.mcpServers.orient.args.at(-1)).toBe('mcp');
 
     // Verify Claude config was created
-    expect(fs.existsSync(path.join(tempRepo, '.claude', 'mcp.json'))).toBe(true);
+    expect(fs.existsSync(path.join(tempRepo, '.mcp.json'))).toBe(true);
 
     // Verify Manifest exists
     const manifestPath = path.join(tempRepo, '.project', 'manifest.json');
@@ -124,8 +123,8 @@ describe('Agent Adapters & Config Manifest (SPRINT-8.1)', () => {
     const restoredHash = crypto.createHash('sha256').update(restoredContent).digest('hex');
     expect(restoredHash).toBe(originalHash);
 
-    // 4. Verify created file .claude/mcp.json was deleted
-    expect(fs.existsSync(path.join(tempRepo, '.claude', 'mcp.json'))).toBe(false);
+    // 4. Verify created file .mcp.json was deleted
+    expect(fs.existsSync(path.join(tempRepo, '.mcp.json'))).toBe(false);
 
     // 5. Verify manifest file was removed
     expect(fs.existsSync(path.join(tempRepo, '.project', 'manifest.json'))).toBe(false);

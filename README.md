@@ -186,18 +186,32 @@ stateDiagram-v2
 - **Node.js** v18.0.0 or higher
 - **Git** v2.30+ installed and initialized in repository
 
-### 2. Instant One-Command Setup
-From the root of your project:
+### 2. Run from source (not yet published to npm)
 
 ```bash
-# Initialize Orient, detect installed agents, and configure MCP
-npx @orient/cli init
-
-# Start the Orient daemon and launch the calm web UI
-npx @orient/cli
+git clone https://github.com/jeeva-m-21/orient && cd orient
+corepack pnpm install && corepack pnpm build && (cd packages/web && corepack pnpm run build)
+ORIENT=$PWD/packages/cli/dist/bin.js
 ```
 
-The daemon binds strictly to loopback (`http://127.0.0.1:4477`), arbitrates an open port, generates a 32-byte cryptographic token, and opens your browser.
+### 3. Use it on your project
+
+```bash
+cd /path/to/your/repo
+
+# Connect your coding agent: writes an MCP server entry (e.g. .mcp.json for Claude Code)
+node $ORIENT init --agent claude
+
+# Open the map: prints http://127.0.0.1:4477/
+node $ORIENT open
+```
+
+Then ask your agent: *"Describe each top-level folder with the orient `report` tool."*
+Each report creates or updates a card in `.project/cards/` (commit these: they are the durable store).
+A card stays **Fresh** until files under its path change, then turns **Outdated** until an agent re-describes it.
+Folders nobody has described show as *not described*; Orient never invents descriptions.
+
+The daemon binds to loopback only, uses a per-session token (handed to the page it serves), and keeps a per-repository cache under `~/.config/orient/repos/`.
 
 ---
 
@@ -220,7 +234,7 @@ orient remove
 
 | Agent | Config Target | What Orient Configures |
 | :--- | :--- | :--- |
-| **Claude Code** | `.claude/mcp.json` | Registers `orient mcp` command over stdio. |
+| **Claude Code** | `.mcp.json` | Registers `orient mcp` command over stdio. |
 | **Cursor** | `.cursor/mcp.json` | Configures Orient MCP stdio server. |
 | **Windsurf** | `.windsurf/mcp_config.json` | Configures Orient MCP stdio server. |
 | **GitHub Copilot** | `.github/copilot-instructions.md` | Appends Orient architectural context guidance. |

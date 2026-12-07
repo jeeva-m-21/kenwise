@@ -172,4 +172,26 @@ describe('Model Context Protocol (MCP) Tools (SPRINT-4.4)', () => {
     expect(card.status).toBe('Fresh');
     expect(fs.existsSync(path.join(tempDir, '.project', 'cards'))).toBe(true);
   });
+
+  it('applies verified items even when another item in the same report is rejected', async () => {
+    fs.mkdirSync(path.join(tempDir, 'lib'), { recursive: true });
+    fs.writeFileSync(path.join(tempDir, 'lib', 'util.ts'), 'export {};');
+    const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+    const result = await mcp.executeTool('report', {
+      report: {
+        agent: { name: 'Claude Code' },
+        taskSummary: 'Mixed report',
+        anchor: { commit: '1111222233334444555566667777888899990000' },
+        items: [
+          { path: 'lib', kind: 'modified', purpose: 'Shared helpers' },
+          { path: 'ghost/folder', kind: 'modified', purpose: 'Does not exist' }
+        ]
+      }
+    });
+    const content = JSON.parse(result.content[0]?.text || '{}');
+    expect(content.acceptedItems).toEqual(['lib']);
+    expect(content.rejectedItems[0].path).toBe('ghost/folder');
+    const lib = JSON.parse((await mcp.executeTool('get_folder', { path: 'lib' })).content[0]?.text || '{}');
+    expect(lib.purpose).toBe('Shared helpers');
+  });
 });

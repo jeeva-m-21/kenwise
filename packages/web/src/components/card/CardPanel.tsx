@@ -95,7 +95,7 @@ export function CardPanel({
         >
           <div className="flex items-center gap-2 text-status-outdated-fg font-medium">
             <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-            <span>Interface drift detected (+2 exports, -1 route changed since described)</span>
+            <span>Files under this path changed after this card was written. Ask your agent to re-describe it.</span>
           </div>
           <span className="font-mono text-[11px] text-text-faint">Anchor: {meta.anchor.commit.slice(0, 7)}</span>
         </div>
@@ -126,6 +126,7 @@ export function CardPanel({
         )}
 
         {/* Slot 3: Why & Architectural Context */}
+        {authored.why && (
         <section className="space-y-1.5">
           <h3 className="text-xs font-mono uppercase tracking-wider text-text-faint">
             Why It Exists
@@ -139,8 +140,10 @@ export function CardPanel({
             </p>
           )}
         </section>
+        )}
 
         {/* Slot 4: Key Files & Entry Points */}
+        {derived.keyFiles.length > 0 && (
         <section className="space-y-2">
           <h3 className="text-xs font-mono uppercase tracking-wider text-text-faint flex items-center gap-1.5">
             <FileCode className="w-3.5 h-3.5" /> Key Files & Entry Points
@@ -165,8 +168,10 @@ export function CardPanel({
             ))}
           </div>
         </section>
+        )}
 
         {/* Slot 5: Dependencies & Used By (1-Hop Topology) */}
+        {(derived.dependsOn.length > 0 || derived.usedBy.length > 0) && (
         <section className="space-y-2">
           <h3 className="text-xs font-mono uppercase tracking-wider text-text-faint flex items-center gap-1.5">
             <Network className="w-3.5 h-3.5" /> 1-Hop Graph Topology
@@ -203,8 +208,10 @@ export function CardPanel({
             </div>
           </div>
         </section>
+        )}
 
         {/* Slot 6: Surface (Routes, Exports, Env Vars, Ports) */}
+        {(derived.surface.routes.length + derived.surface.exports.length + derived.surface.envVars.length + derived.surface.ports.length + derived.surface.tables.length) > 0 && (
         <section className="space-y-2">
           <h3 className="text-xs font-mono uppercase tracking-wider text-text-faint flex items-center gap-1.5">
             <Terminal className="w-3.5 h-3.5" /> Exported Surface & Endpoints
@@ -250,6 +257,7 @@ export function CardPanel({
             )}
           </div>
         </section>
+        )}
 
         {/* Slot 7: Conventions & Invariants */}
         {authored.conventions.length > 0 && (
@@ -296,12 +304,16 @@ export function CardPanel({
             </span>
             <span className="text-text-faint">·</span>
             <span className="text-text-faint">{derived.fileCount} files</span>
-            <span className="text-text-faint">·</span>
-            <span className="text-text-faint">{derived.loc} LOC</span>
+            {derived.loc > 0 && (
+              <>
+                <span className="text-text-faint">·</span>
+                <span className="text-text-faint">{derived.loc} LOC</span>
+              </>
+            )}
           </div>
-          <span className="text-text-faint font-mono">
-            {derived.health.todoCount} TODOs
-          </span>
+          {derived.health.todoCount > 0 && (
+            <span className="text-text-faint font-mono">{derived.health.todoCount} TODOs</span>
+          )}
         </section>
 
         {/* Slot 10: Origin, Evidence & Hashes */}

@@ -8,36 +8,18 @@ export interface AgentSessionActivity {
   agentName: string;
   agentColor: string;
   currentTask: string;
-  currentStep: 'plan' | 'edit' | 'test' | 'done';
+  currentStep?: 'plan' | 'edit' | 'test' | 'done';
   touchedPaths: string[];
   lastActive: string;
 }
 
-const SAMPLE_AGENTS: AgentSessionActivity[] = [
-  {
-    agentName: 'Claude Code',
-    agentColor: 'var(--agent-coral)',
-    currentTask: 'Implementing rate limiting on /auth/login route',
-    currentStep: 'edit',
-    touchedPaths: ['src/auth/routes.ts', 'src/auth/jwt.ts'],
-    lastActive: 'Just now'
-  },
-  {
-    agentName: 'Cursor Agent',
-    agentColor: 'var(--agent-cyan)',
-    currentTask: 'Refactoring billing subscription webhooks',
-    currentStep: 'test',
-    touchedPaths: ['src/billing/stripe.ts'],
-    lastActive: '2m ago'
-  }
-];
-
 export interface ActivityScreenProps {
+  agents: AgentSessionActivity[];
   onSelectPath?: (path: string) => void;
   className?: string;
 }
 
-export function ActivityScreen({ onSelectPath, className = '' }: ActivityScreenProps): React.JSX.Element {
+export function ActivityScreen({ agents, onSelectPath, className = '' }: ActivityScreenProps): React.JSX.Element {
   const steps = ['plan', 'edit', 'test', 'done'] as const;
 
   return (
@@ -51,14 +33,23 @@ export function ActivityScreen({ onSelectPath, className = '' }: ActivityScreenP
           <Activity className="w-5 h-5" />
         </div>
         <div>
-          <h1 className="text-lg font-bold text-text tracking-tight">Active Agent Sessions</h1>
-          <p className="text-xs font-mono text-text-muted">Real-time monitoring of agent tasks and touched touchpoints</p>
+          <h1 className="text-lg font-bold text-text tracking-tight">Agent Activity</h1>
+          <p className="text-xs font-mono text-text-muted">What each agent last reported, and which paths it described</p>
         </div>
       </div>
 
       {/* Active Agents Task Cards */}
       <div className="grid gap-4">
-        {SAMPLE_AGENTS.map((agent) => (
+        {agents.length === 0 && (
+          <div className="bg-surface border border-border rounded-card p-6 text-sm text-text-muted space-y-2" data-testid="activity-empty">
+            <p className="text-text font-medium">No agent has reported to Orient in this repository yet.</p>
+            <p>
+              Run <code className="font-code text-accent">orient init</code> here to connect your coding agent. Each time it
+              finishes a change and calls the <code className="font-code">report</code> tool, it will show up here.
+            </p>
+          </div>
+        )}
+        {agents.map((agent) => (
           <div
             key={agent.agentName}
             className="bg-surface border border-border rounded-card p-5 shadow-sm space-y-3"
@@ -77,14 +68,15 @@ export function ActivityScreen({ onSelectPath, className = '' }: ActivityScreenP
             </div>
 
             <p className="text-xs text-text-muted font-ui">
-              <strong>Current Task:</strong> {agent.currentTask}
+              <strong>Last task:</strong> {agent.currentTask}
             </p>
 
             {/* Step Progress Pill */}
+            {agent.currentStep && (
             <div className="flex items-center gap-1 py-1">
               {steps.map((step, idx) => {
                 const isCurrent = agent.currentStep === step;
-                const isPassed = steps.indexOf(agent.currentStep) >= idx;
+                const isPassed = steps.indexOf(agent.currentStep!) >= idx;
 
                 return (
                   <div key={step} className="flex items-center gap-1">
@@ -106,6 +98,7 @@ export function ActivityScreen({ onSelectPath, className = '' }: ActivityScreenP
                 );
               })}
             </div>
+            )}
 
             {/* Touched Touchpoints */}
             <div className="pt-2 border-t border-border/40 flex items-center justify-between text-xs">

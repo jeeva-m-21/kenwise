@@ -18,50 +18,23 @@ export interface InboxItem {
   severity: 'high' | 'medium' | 'low';
 }
 
-const INITIAL_INBOX_ITEMS: InboxItem[] = [
-  {
-    id: 'item-1',
-    type: 'outdated',
-    path: 'src/billing',
-    title: 'Outdated Card: Stripe Webhook Changes',
-    description: 'Files in src/billing were modified during task "Add subscription webhooks". Interface hash drifted.',
-    recency: '5m ago',
-    severity: 'high'
-  },
-  {
-    id: 'item-2',
-    type: 'dependency',
-    path: 'package.json',
-    title: 'New External Dependency Added',
-    description: 'Added "@stripe/stripe-js@^4.0.0" without corresponding entry in billing card conventions.',
-    recency: '12m ago',
-    severity: 'medium'
-  },
-  {
-    id: 'item-3',
-    type: 'unreported',
-    path: 'src/controllers/authController.ts',
-    title: 'Unreported Change: Route Logic Touchpoint',
-    description: 'File edited without agent card report submitted via MCP report.',
-    recency: '25m ago',
-    severity: 'medium'
-  }
-];
-
 export interface InboxScreenProps {
+  items: InboxItem[];
   onReviewPath?: (path: string) => void;
   className?: string;
 }
 
-export function InboxScreen({ onReviewPath, className = '' }: InboxScreenProps): React.JSX.Element {
-  const [items, setItems] = useState<InboxItem[]>(INITIAL_INBOX_ITEMS);
+export function InboxScreen({ items: allItems, onReviewPath, className = '' }: InboxScreenProps): React.JSX.Element {
+  // Reviewed items are hidden for this session; they return if still relevant on reload.
+  const [reviewed, setReviewed] = useState<Set<string>>(new Set());
+  const items = allItems.filter((item) => !reviewed.has(item.id));
 
   const handleMarkReviewed = (id: string): void => {
-    setItems((prev) => prev.filter((item) => item.id !== id));
+    setReviewed((prev) => new Set(prev).add(id));
   };
 
   const handleMarkAllReviewed = (): void => {
-    setItems([]);
+    setReviewed(new Set(allItems.map((i) => i.id)));
   };
 
   const severityBadge = (severity: 'high' | 'medium' | 'low') => {

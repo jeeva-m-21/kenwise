@@ -9,7 +9,8 @@ describe('Repository map (real tree + skeleton cards)', () => {
     'src/auth/jwt.ts',
     'src/auth/routes.ts',
     'node_modules/x/index.js',
-    'pnpm-lock.yaml'
+    'pnpm-lock.yaml',
+    '.project/cards/src-auth-1234.json'
   ];
 
   it('builds a nested tree with folder file counts and collapses noise', () => {
@@ -25,6 +26,7 @@ describe('Repository map (real tree + skeleton cards)', () => {
     // folders sort before files
     expect(tree.children!.map((c) => c.name)).toEqual(['src', 'README.md']);
     expect(tree.noiseCount).toBe(2);
+    expect(tree.children!.some((c) => c.name === '.project')).toBe(false);
   });
 
   it('marks folders without a card as Unknown and attaches card state/role', () => {
@@ -62,5 +64,17 @@ describe('Repository map (real tree + skeleton cards)', () => {
     expect(a.startsWith('/cfg/repos/')).toBe(true);
     expect(a.endsWith('orient.db')).toBe(true);
     expect(getRepoDatabasePath('/cfg', '/home/u/repo-a/')).toBe(a);
+  });
+
+  it('detects test files under a path when creating a skeleton card', () => {
+    const card = createSkeletonCard({
+      path: 'api',
+      level: 'folder',
+      commit: 'abc',
+      files: ['api/main.py', 'api/tests/test_main.py', 'api/util.spec.ts', 'web/app.test.ts']
+    });
+    expect(card.derived.tests.present).toBe(true);
+    expect(card.derived.tests.paths).toEqual(['api/tests/test_main.py', 'api/util.spec.ts']);
+    expect(card.derived.health.hasTests).toBe(true);
   });
 });
