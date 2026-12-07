@@ -139,8 +139,11 @@ export function validateAgentReport(
     const sanitizedWhy = item.why ? sanitizeCardText(item.why, 200) : undefined;
     const finalConfidence = hasUnverifiedClaim ? 'low' : item.confidence;
 
+    const sanitizedPurpose = item.purpose ? sanitizeCardText(item.purpose, 140) : undefined;
+
     sanitizedItems.push({
       ...item,
+      purpose: sanitizedPurpose,
       why: sanitizedWhy,
       confidence: finalConfidence
     });

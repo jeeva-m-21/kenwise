@@ -13,3 +13,5 @@ export * from './auditLogger.js';
 export * from './bootstrap.js';
 export * from './generator.js';
 export * from './search.js';
+export * from './repoMap.js';
+export * from './freshness.js';

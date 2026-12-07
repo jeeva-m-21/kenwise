@@ -3,9 +3,22 @@ import { Command } from 'commander';
 import { getStatus, stopDaemon, runDoctor, runCiCheck } from './commands.js';
 import { applyAgentConfigs, removeAgentConfigs, detectAgents, type SupportedAgent } from './adapters.js';
 import { createOrientMcpServer, startDaemon } from '@orient/daemon';
-import { openDatabase, initDatabase } from '@orient/core';
+import { openDatabase, initDatabase, getRepoDatabasePath, rebuildDatabaseCache } from '@orient/core';
+import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+
+const CONFIG_DIR = path.join(os.homedir(), '.config', 'orient');
+
+/** Opens this repository's own card cache, restored from .project/cards. */
+async function openRepoDatabase(repoRoot: string) {
+  const dbPath = getRepoDatabasePath(CONFIG_DIR, repoRoot);
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true, mode: 0o700 });
+  const orientDb = openDatabase(dbPath);
+  initDatabase(orientDb.raw);
+  await rebuildDatabaseCache(orientDb, repoRoot);
+  return orientDb;
+}
 
 const program = new Command();
 program
@@ -20,16 +33,15 @@ program
   .option('-p, --port <port>', 'Port to bind', '4477')
   .action(async (cmdOptions) => {
     const port = parseInt(cmdOptions.port, 10) || 4477;
-    const configDir = path.join(os.homedir(), '.config', 'orient');
     const daemon = await startDaemon({
       port,
       host: '127.0.0.1',
-      configDir,
+      configDir: CONFIG_DIR,
       repoRoot: process.cwd()
     });
-    console.log(`✓ Orient daemon started on http://127.0.0.1:${daemon.port} (PID: ${process.pid})`);
-    console.log(`  Auth token: ${daemon.token}`);
-    console.log(`  Web application: http://127.0.0.1:${daemon.port}/`);
+    console.log(`✓ Orient is mapping ${process.cwd()}`);
+    console.log(`  Open http://127.0.0.1:${daemon.port}/ in your browser`);
+    console.log('  Press Ctrl+C to stop.');
     
     // Graceful shutdown listeners
     process.on('SIGINT', async () => {
@@ -86,10 +98,7 @@ program
   .command('mcp')
   .description('Run MCP server over stdio for AI coding agents')
   .action(async () => {
-    const configDir = path.join(os.homedir(), '.config', 'orient');
-    const dbPath = path.join(configDir, 'orient.db');
-    const orientDb = openDatabase(dbPath);
-    initDatabase(orientDb.raw);
+    const orientDb = await openRepoDatabase(process.cwd());
     const mcp = createOrientMcpServer({
       orientDb,
       repoRoot: process.cwd()
@@ -103,11 +112,8 @@ program
   .option('--max-outdated <threshold>', 'Maximum allowed ratio of outdated cards (e.g. 10%)', '15%')
   .option('--disallow-unreported <paths>', 'Comma-separated list of paths that must have fresh cards')
   .option('--format <format>', 'Output format: tap, junit, or json', 'tap')
-  .action((cmdOptions) => {
-    const configDir = path.join(os.homedir(), '.config', 'orient');
-    const dbPath = path.join(configDir, 'orient.db');
-    const orientDb = openDatabase(dbPath);
-    initDatabase(orientDb.raw);
+  .action(async (cmdOptions) => {
+    const orientDb = await openRepoDatabase(process.cwd());
 
     const disallowList = cmdOptions.disallowUnreported
       ? cmdOptions.disallowUnreported.split(',').map((p: string) => p.trim())

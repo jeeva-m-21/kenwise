@@ -5,7 +5,23 @@ import crypto from 'node:crypto';
 import fastify, { type FastifyInstance, type FastifyRequest, type FastifyReply } from 'fastify';
 import cors from '@fastify/cors';
 import { validateSafePath, isBlacklistedPath } from '@orient/schema';
+import {
+  openDatabase,
+  initDatabase,
+  rebuildDatabaseCache,
+  getRepoDatabasePath,
+  listCardRecords,
+  scanGitRepository,
+  buildRepoTree,
+  computeCardFreshness,
+  type OrientDatabase
+} from '@orient/core';
 import { EventBus } from './eventBus.js';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import type { Card } from '@orient/schema';
+
+const execFileAsync = promisify(execFile);
 
 export interface DaemonConfig {
   port?: number;
@@ -14,6 +30,49 @@ export interface DaemonConfig {
   repoRoot?: string;
   token?: string;
   eventBus?: EventBus;
+  /** Card cache for this repository. Defaults to a per-repo database under configDir. */
+  orientDb?: OrientDatabase;
+}
+
+const MIME_TYPES: Record<string, string> = {
+  '.js': 'application/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.json': 'application/json',
+  '.ico': 'image/x-icon'
+};
+
+/** Directories that may hold the built web UI, in priority order. */
+function webDistDirs(): string[] {
+  return [
+    path.join(import.meta.dirname, '..', '..', 'web', 'dist'),
+    path.join(process.cwd(), 'packages', 'web', 'dist')
+  ];
+}
+
+/**
+ * Resolves a requested asset strictly inside `<dist>/assets`. Returns null for
+ * anything that escapes that directory (e.g. `..` or encoded traversal).
+ */
+export function resolveAssetPath(distDir: string, requested: string): string | null {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(requested);
+  } catch {
+    return null;
+  }
+  if (decoded.includes('\0')) return null;
+  const assetsDir = path.resolve(distDir, 'assets');
+  const full = path.resolve(assetsDir, decoded);
+  if (!full.startsWith(assetsDir + path.sep)) return null;
+  try {
+    return fs.statSync(full).isFile() ? full : null;
+  } catch {
+    return null;
+  }
 }
 
 export interface LockfileData {
@@ -97,6 +156,29 @@ export async function startDaemon(config: DaemonConfig = {}): Promise<DaemonInst
   const host = config.host || '127.0.0.1';
   const startPort = config.port || 4477;
   const eventBus = config.eventBus || new EventBus();
+
+  // Per-repository card cache, rebuilt from the durable .project/cards store.
+  let ownsDb = false;
+  let orientDb = config.orientDb;
+  if (!orientDb) {
+    const dbPath = getRepoDatabasePath(configDir, repoRoot);
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true, mode: 0o700 });
+    orientDb = openDatabase(dbPath);
+    initDatabase(orientDb.raw);
+    ownsDb = true;
+  }
+  await rebuildDatabaseCache(orientDb, repoRoot);
+  const db = orientDb;
+
+  /**
+   * Cards may be written by another process (e.g. `orient mcp` run by an
+   * agent), so reload them from .project/cards and recompute freshness.
+   */
+  const loadLiveCards = async (onlyPath?: string): Promise<Card[]> => {
+    await rebuildDatabaseCache(db, repoRoot);
+    const cards = listCardRecords(db).filter((c) => onlyPath === undefined || c.path === onlyPath);
+    return computeCardFreshness(repoRoot, cards);
+  };
 
   // Clean zombie lockfiles before attempting port bind
   cleanupZombieLockfile(configDir);
@@ -195,6 +277,37 @@ export async function startDaemon(config: DaemonConfig = {}): Promise<DaemonInst
       return { path: safeResult.normalizedPath, content };
     });
 
+    // 4b. Repository map routes (real data for the web UI)
+    app.get('/api/tree', async (_request: FastifyRequest, reply: FastifyReply) => {
+      try {
+        const [scan, cards, branch] = await Promise.all([
+          scanGitRepository(repoRoot),
+          loadLiveCards(),
+          execFileAsync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoRoot })
+            .then((r) => r.stdout.trim())
+            .catch(() => '')
+        ]);
+        const tree = buildRepoTree(path.basename(path.resolve(repoRoot)), scan.files.keys(), cards);
+        return { ...tree, commit: scan.commit, branch };
+      } catch (err: unknown) {
+        reply.status(500).send({ error: `Unable to scan repository: ${(err as Error).message}` });
+        return reply;
+      }
+    });
+
+    app.get('/api/cards', async () => loadLiveCards());
+
+    app.get('/api/card', async (request: FastifyRequest, reply: FastifyReply) => {
+      const query = request.query as { path?: string };
+      const cardPath = (query.path ?? '').replace(/\\/g, '/').replace(/^\.?\/+/, '').replace(/\/+$/, '');
+      const [card] = await loadLiveCards(cardPath);
+      if (!card) {
+        reply.status(404).send({ error: `No card for ${cardPath || '(repository root)'}` });
+        return reply;
+      }
+      return card;
+    });
+
     // 5. Realtime SSE Stream
     app.get('/events', (request: FastifyRequest, reply: FastifyReply) => {
       reply.raw.setHeader('Content-Type', 'text/event-stream');
@@ -216,34 +329,31 @@ export async function startDaemon(config: DaemonConfig = {}): Promise<DaemonInst
       });
     });
 
-    // 6. SPA Static Assets Route
+    // 6. SPA Static Assets Route. The page receives the session token in a
+    // meta tag; Host/Origin guards above stop other sites from reading it.
     app.get('/', async (_request: FastifyRequest, reply: FastifyReply) => {
-      const publicPaths = [
-        path.join(process.cwd(), 'packages', 'web', 'dist', 'index.html'),
-        path.join(import.meta.dirname, '..', '..', 'web', 'dist', 'index.html')
-      ];
-      for (const p of publicPaths) {
+      for (const dir of webDistDirs()) {
+        const p = path.join(dir, 'index.html');
         if (fs.existsSync(p)) {
-          const html = fs.readFileSync(p, 'utf8');
-          reply.type('text/html').send(html);
+          const html = fs
+            .readFileSync(p, 'utf8')
+            .replace('<head>', `<head>\n    <meta name="orient-token" content="${token}">`);
+          reply.header('Cache-Control', 'no-store').type('text/html').send(html);
           return reply;
         }
       }
-      reply.type('text/html').send('<!DOCTYPE html><html><body><h1>Orient Daemon Active</h1></body></html>');
+      reply.type('text/html').send(
+        `<!DOCTYPE html><html><head><meta name="orient-token" content="${token}"></head><body><h1>Orient daemon is running</h1><p>The web UI is not built. Run <code>pnpm build</code> in packages/web.</p></body></html>`
+      );
       return reply;
     });
 
     app.get('/assets/*', async (request: FastifyRequest, reply: FastifyReply) => {
-      const assetPath = (request.params as { '*': string })['*'];
-      const candidatePaths = [
-        path.join(process.cwd(), 'packages', 'web', 'dist', 'assets', assetPath),
-        path.join(import.meta.dirname, '..', '..', 'web', 'dist', 'assets', assetPath)
-      ];
-      for (const p of candidatePaths) {
-        if (fs.existsSync(p)) {
-          const ext = path.extname(p);
-          const mime = ext === '.js' ? 'application/javascript' : ext === '.css' ? 'text/css' : 'application/octet-stream';
-          reply.type(mime).send(fs.readFileSync(p));
+      const requested = (request.params as { '*': string })['*'];
+      for (const dir of webDistDirs()) {
+        const file = resolveAssetPath(dir, requested);
+        if (file) {
+          reply.type(MIME_TYPES[path.extname(file)] ?? 'application/octet-stream').send(fs.readFileSync(file));
           return reply;
         }
       }
@@ -289,6 +399,7 @@ export async function startDaemon(config: DaemonConfig = {}): Promise<DaemonInst
     } catch {
       // Ignore
     }
+    if (ownsDb && db.raw.open) db.raw.close();
 
     const lockfilePath = path.join(configDir, 'daemon.json');
     if (fs.existsSync(lockfilePath)) {

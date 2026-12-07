@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { execSync } from 'node:child_process';
 import { createOrientMcpServer } from '../mcp.js';
 import { openDatabase, initDatabase, upsertCardRecord, type OrientDatabase } from '@orient/core';
 import { nextjsGoldenCard } from '@orient/fixtures';
@@ -135,5 +136,40 @@ describe('Model Context Protocol (MCP) Tools (SPRINT-4.4)', () => {
     const content = JSON.parse(result.content[0]?.text || '{}');
     expect(content.accepted).toBe(true);
     expect(content.acceptedItems).toContain('app/api/auth');
+  });
+
+  it('creates a card on the first report for a path that has no card yet', async () => {
+    execSync('git init -q -b main', { cwd: tempDir });
+    const billingDir = path.join(tempDir, 'src', 'billing');
+    fs.mkdirSync(billingDir, { recursive: true });
+    fs.writeFileSync(path.join(billingDir, 'stripe.ts'), 'export const charge = () => 1;');
+
+    const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+    const result = await mcp.executeTool('report', {
+      report: {
+        agent: { name: 'Claude Code' },
+        taskSummary: 'Added Stripe billing',
+        anchor: { commit: '1111222233334444555566667777888899990000' },
+        items: [
+          {
+            path: 'src/billing',
+            kind: 'created',
+            role: 'services',
+            purpose: 'Charges customers through Stripe',
+            why: 'Billing is isolated from HTTP routes'
+          }
+        ]
+      }
+    });
+    expect(result.isError).toBeFalsy();
+
+    const folder = await mcp.executeTool('get_folder', { path: 'src/billing' });
+    expect(folder.isError).toBeFalsy();
+    const card = JSON.parse(folder.content[0]?.text || '{}');
+    expect(card.purpose).toBe('Charges customers through Stripe');
+    expect(card.why).toBe('Billing is isolated from HTTP routes');
+    expect(card.level).toBe('folder');
+    expect(card.status).toBe('Fresh');
+    expect(fs.existsSync(path.join(tempDir, '.project', 'cards'))).toBe(true);
   });
 });

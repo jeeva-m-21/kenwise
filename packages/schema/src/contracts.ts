@@ -15,6 +15,7 @@ export const ReportItemSchema = z.object({
   path: z.string().min(1),
   kind: ChangeKindEnum,
   role: RoleEnum.optional(),
+  purpose: z.string().max(140).optional(),
   why: z.string().max(200).optional(),
   decisions: z.array(DecisionSchema).optional(),
   surface: z

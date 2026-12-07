@@ -6,11 +6,16 @@ import {
   listCardRecords,
   validateAgentReport,
   applyCardUpdate,
+  createSkeletonCard,
+  fingerprintPath,
+  agentColorFor,
+  upsertCardRecord,
+  saveCardToDisk,
   PathMutex,
   AuditLogger,
   type OrientDatabase
 } from '@orient/core';
-import { ReportSchema, type Report } from '@orient/schema';
+import { ReportSchema, type Report, type AuthoredData, type Card } from '@orient/schema';
 import type { EventBus } from './eventBus.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -341,34 +346,78 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
       };
     }
 
-    // Apply updates for each accepted item
+    // Apply updates for each accepted item. A path with no card yet gets a
+    // skeleton card first, so an agent's first report is recorded, not dropped.
     for (const item of outcome.sanitizedReport.items) {
-      const existing = getCardRecordByPath(orientDb, item.path);
-      if (existing) {
-        await applyCardUpdate({
-          orientDb,
-          repoRoot,
-          mutex,
-          path: item.path,
-          expectedVersion: existing.version,
-          authoredUpdates: {
-            why: item.why,
-            role: item.role,
-            decisions: item.decisions
-          },
+      if (item.kind === 'removed') continue;
+      const itemPath = item.path.replace(/\\/g, '/').replace(/^\.?\/+/, '').replace(/\/+$/, '');
+      let existing = getCardRecordByPath(orientDb, itemPath);
+      if (!existing) {
+        const skeleton = createSkeletonCard({
+          path: itemPath,
+          level: itemPath === '' ? 'repo' : knownFiles.has(itemPath) ? 'file' : 'folder',
+          commit: parsedReport.anchor.commit,
+          files: knownFiles,
           agent: parsedReport.agent
         });
-
-        eventBus?.emitEvent({
-          type: 'card.updated',
-          payload: {
-            cardId: item.path,
-            status: existing.state,
-            source: 'agent-reported',
-            version: existing.version + 1
-          }
-        });
+        upsertCardRecord(orientDb, skeleton);
+        saveCardToDisk(repoRoot, skeleton);
+        existing = skeleton;
       }
+
+      const authoredUpdates: Partial<AuthoredData> = {};
+      if (item.purpose !== undefined) authoredUpdates.purpose = item.purpose;
+      if (item.why !== undefined) authoredUpdates.why = item.why;
+      if (item.role !== undefined) authoredUpdates.role = item.role;
+      if (item.decisions !== undefined) authoredUpdates.decisions = item.decisions;
+
+      const update = await applyCardUpdate({
+        orientDb,
+        repoRoot,
+        mutex,
+        path: itemPath,
+        expectedVersion: existing.version,
+        authoredUpdates,
+        agent: parsedReport.agent
+      });
+
+      if (update.status === 'conflict') continue;
+
+      // The agent just described this path: anchor the card to the current
+      // content so it reads Fresh until the files under it change again.
+      let fingerprint: string | undefined;
+      try {
+        fingerprint = await fingerprintPath(repoRoot, itemPath);
+      } catch {
+        fingerprint = undefined;
+      }
+      const anchored: Card = {
+        ...update.card,
+        state: 'Fresh',
+        meta: {
+          ...update.card.meta,
+          source: 'agent-reported',
+          agent: {
+            name: parsedReport.agent.name,
+            sessionId: parsedReport.agent.sessionId,
+            color: update.card.meta.agent?.color ?? agentColorFor(parsedReport.agent.name)
+          },
+          confidence: item.confidence ?? update.card.meta.confidence,
+          anchor: { ...update.card.meta.anchor, commit: parsedReport.anchor.commit, tree: fingerprint }
+        }
+      };
+      upsertCardRecord(orientDb, anchored);
+      saveCardToDisk(repoRoot, anchored);
+
+      eventBus?.emitEvent({
+        type: 'card.updated',
+        payload: {
+          cardId: itemPath,
+          status: anchored.state,
+          source: 'agent-reported',
+          version: anchored.version
+        }
+      });
     }
 
     auditLogger.log({
