@@ -14,10 +14,12 @@
     "test:cli": "vitest run packages/cli",
     "test:schema": "vitest run packages/schema",
     "lint": "eslint .",
-    "clean": "pnpm --recursive --filter \"./packages/*\" run clean"
+    "clean": "pnpm --recursive --filter \"./packages/*\" run clean",
+    "pack:npm": "cd packages/kenwise && npm pack"
   },
   "devDependencies": {
     "@types/node": "^22.10.1",
+    "esbuild": "^0.28.2",
     "eslint": "^10.13.0",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.72.0",

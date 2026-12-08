@@ -4,13 +4,21 @@ import crypto from 'node:crypto';
 import { getDataDir, LEGACY_DATA_DIR_NAME } from '@kenwise/core';
 
 /**
- * How an agent should launch the Kenwise MCP server. Uses this exact Node
- * binary and CLI file, so it works without `kenwise` being on PATH (e.g. when
- * running from a source checkout rather than a global npm install).
+ * How an agent should start the Kenwise MCP server, given where this CLI file is.
+ * Installed from npm (the file is under node_modules, including npx's cache):
+ * `npx -y kenwise mcp`, which survives cache cleanups and upgrades. A source
+ * checkout: this exact Node binary and CLI file, so it works without anything on PATH.
  */
+export function mcpLaunchFor(binPath: string, nodePath: string): { command: string; args: string[] } {
+  if (binPath.split(/[\\/]/).includes('node_modules')) {
+    return { command: 'npx', args: ['-y', 'kenwise', 'mcp'] };
+  }
+  return { command: nodePath, args: [binPath, 'mcp'] };
+}
+
 export function orientMcpLaunch(): { command: string; args: string[] } {
   const bin = path.join(import.meta.dirname, 'bin.js');
-  return fs.existsSync(bin) ? { command: process.execPath, args: [bin, 'mcp'] } : { command: 'kenwise', args: ['mcp'] };
+  return fs.existsSync(bin) ? mcpLaunchFor(bin, process.execPath) : { command: 'npx', args: ['-y', 'kenwise', 'mcp'] };
 }
 
 export type SupportedAgent = 'claude' | 'cursor' | 'windsurf' | 'copilot' | 'aider';

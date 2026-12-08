@@ -59,7 +59,7 @@ Legend: ✅ works end-to-end and verified in a real repo · 🟡 partial · 🔴
 ### Quality gates
 | Gate | Status |
 |---|---|
-| `corepack pnpm build` / `test` (170 unit tests) / `lint` | ✅ all green |
+| `corepack pnpm build` / `test` (172 unit tests) / `lint` | ✅ all green |
 | Real MCP end-to-end | ✅ Verified 2026-12-08 with the MCP SDK client over stdio on a scratch clone: two separate sessions, report → read back in the other session → edit a file → `Outdated`; nonexistent path rejected; undescribed folder reported |
 
 ### Not started / aspirational (described in docs, not in product)
@@ -69,7 +69,7 @@ Legend: ✅ works end-to-end and verified in a real repo · 🟡 partial · 🔴
 
 ## 3. Prioritized next work (highest ROI first)
 
-1. **Publish to npm** as one package (bundle cli+daemon+core+schema), so `.mcp.json` can say `npx <pkg> mcp` instead of an absolute path. Consider `node:sqlite` instead of `better-sqlite3` (native build). Add a LICENSE first.
+1. **Publish to npm**: prepared, not published. `packages/kenwise` is the publishable package `kenwise` (name free on npm as of 2026-12-08): `build.mjs` compiles the workspace and bundles cli+daemon+core+schema into `dist/bin.js` with esbuild; real dependencies stay external. When installed from npm, `init` writes `npx -y kenwise mcp`. Verified by installing the packed tarball into a scratch prefix and running init → MCP report/get_map → status/doctor. **Before publishing:** add a `LICENSE` (the user decides the holder name; package.json says MIT), `npm login`, then `cd packages/kenwise && npm publish` (prepack rebuilds). After publishing, switch the README and `site/` install steps to `npx kenwise init --agent claude`. Later: consider `node:sqlite` instead of `better-sqlite3` (native build).
 2. **Performance**: every MCP read re-fingerprints the cards' files (the root card hashes the whole repo). Cache fingerprints by file mtime/size.
 3. **Wire extractors into derived data** (`packages/extractors`): `keyFiles`, `dependsOn/usedBy`, `surface.exports/routes`.
 4. Use `core/src/search.ts` (BM25) in `find_for_task` instead of word matching.
@@ -127,7 +127,8 @@ Rules that keep things working:
 | `packages/daemon/src/mcp.ts` | MCP server + tools; live freshness on reads; `report` handler |
 | `packages/cli/src/bin.ts` | `kenwise` (alias `orient`) status|doctor|mcp|ci|init|remove|migrate |
 | `packages/cli/src/commands.ts` | `getRepoStatus`, `loadLiveCards`, `runDoctor`, `runCiCheck` |
-| `packages/cli/src/adapters.ts` | Agent config writers (`kenwise init`) |
+| `packages/cli/src/adapters.ts` | Agent config writers (`kenwise init`); `mcpLaunchFor` picks `npx -y kenwise mcp` vs. absolute node + CLI path |
+| `packages/kenwise/` | The npm package (`build.mjs` bundles; `npm pack` / `npm publish` from here; `corepack pnpm pack:npm` from the root) |
 | `site/` | Website (static, no build). Rules in `site/DESIGN.md` |
 | `brand/` | Icon set, favicons, wordmark, social card. Rules in `brand/README.md` |
 

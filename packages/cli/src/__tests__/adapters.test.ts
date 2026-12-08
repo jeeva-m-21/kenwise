@@ -8,7 +8,8 @@ import {
   generateAgentConfig,
   applyAgentConfigs,
   removeAgentConfigs,
-  previewConfigDiff
+  previewConfigDiff,
+  mcpLaunchFor
 } from '../adapters.js';
 
 describe('Agent Adapters & Config Manifest (SPRINT-8.1)', () => {
@@ -148,5 +149,23 @@ describe('Agent Adapters & Config Manifest (SPRINT-8.1)', () => {
     const result = await removeAgentConfigs(tempRepo);
     expect(result.success).toBe(true);
     expect(fs.existsSync(path.join(tempRepo, '.mcp.json'))).toBe(false);
+  });
+
+  it('launches the server through npx when Kenwise was installed from npm', () => {
+    expect(mcpLaunchFor('/home/u/.npm/_npx/abc/node_modules/kenwise/dist/bin.js', '/usr/bin/node')).toEqual({
+      command: 'npx',
+      args: ['-y', 'kenwise', 'mcp']
+    });
+    expect(mcpLaunchFor('/usr/lib/node_modules/kenwise/dist/bin.js', '/usr/bin/node')).toEqual({
+      command: 'npx',
+      args: ['-y', 'kenwise', 'mcp']
+    });
+  });
+
+  it('launches a source checkout with this exact node and CLI file', () => {
+    expect(mcpLaunchFor('/src/kenwise/packages/cli/dist/bin.js', '/usr/bin/node')).toEqual({
+      command: '/usr/bin/node',
+      args: ['/src/kenwise/packages/cli/dist/bin.js', 'mcp']
+    });
   });
 });

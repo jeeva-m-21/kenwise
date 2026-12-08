@@ -1,0 +1,48 @@
+{
+  "name": "kenwise",
+  "version": "0.1.0",
+  "description": "Know the code your AI wrote. Your coding agent leaves a note on every folder it touches; Kenwise checks each note against the code and flags it when it goes out of date. Local MCP server + CLI.",
+  "type": "module",
+  "bin": {
+    "kenwise": "dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "node build.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "better-sqlite3": "^13.0.3",
+    "chokidar": "^4.0.3",
+    "commander": "^13.1.0",
+    "zod": "^3.24.1"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ai-agents",
+    "claude-code",
+    "cursor",
+    "documentation",
+    "codebase",
+    "cli"
+  ],
+  "homepage": "https://orient-smoky.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeeva-m-21/kenwise.git",
+    "directory": "packages/kenwise"
+  },
+  "bugs": {
+    "url": "https://github.com/jeeva-m-21/kenwise/issues"
+  },
+  "license": "MIT"
+}
