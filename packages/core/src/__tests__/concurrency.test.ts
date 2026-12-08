@@ -8,8 +8,8 @@ import {
   applyCardUpdate
 } from '../concurrency.js';
 import { openDatabase, initDatabase, upsertCardRecord, type OrientDatabase } from '../db.js';
-import type { Card } from '@orient/schema';
-import { nextjsGoldenCard } from '@orient/fixtures';
+import type { Card } from '@kenwise/schema';
+import { nextjsGoldenCard } from '@kenwise/fixtures';
 
 describe('Optimistic Concurrency Control & Per-Path Mutex (SPRINT-3.4)', () => {
   let tempDir: string;

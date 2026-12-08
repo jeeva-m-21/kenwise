@@ -1,5 +1,5 @@
 {
-  "name": "@orient/daemon",
+  "name": "@kenwise/daemon",
   "version": "0.1.0",
   "type": "module",
   "main": "./dist/index.js",
@@ -18,13 +18,13 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@orient/core": "workspace:*",
-    "@orient/extractors": "workspace:*",
-    "@orient/schema": "workspace:*",
+    "@kenwise/core": "workspace:*",
+    "@kenwise/extractors": "workspace:*",
+    "@kenwise/schema": "workspace:*",
     "zod": "^3.24.1"
   },
   "devDependencies": {
-    "@orient/fixtures": "workspace:*",
+    "@kenwise/fixtures": "workspace:*",
     "@types/node": "^22.10.1",
     "rimraf": "^6.0.1",
     "typescript": "^5.7.2"

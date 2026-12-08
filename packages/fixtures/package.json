@@ -1,5 +1,5 @@
 {
-  "name": "@orient/fixtures",
+  "name": "@kenwise/fixtures",
   "version": "0.1.0",
   "type": "module",
   "main": "./dist/index.js",
@@ -22,7 +22,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@orient/schema": "workspace:*"
+    "@kenwise/schema": "workspace:*"
   },
   "devDependencies": {
     "rimraf": "^6.0.1",

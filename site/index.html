@@ -23,7 +23,7 @@
 <a class="skip" href="#main">Skip to content</a>
 
 <div class="announce">
-  <span><b>Orient is now Kenwise.</b> Same tool, new name.</span>
+  <span><b>Orient is now Kenwise.</b> Same tool, new name; Orient repos keep working.</span>
   <a href="https://github.com/jeeva-m-21/kenwise">View the code <svg class="i"><use href="#i-arrow-right"/></svg></a>
 </div>
 
@@ -132,7 +132,7 @@ Needs a look:
               <dt>During</dt><dd>"Added Stripe billing"</dd>
               <dt>Version</dt><dd>2</dd>
             </dl>
-            <p class="note-foot">Stored as JSON in <code>.project/cards/</code>, so it is versioned with your code.</p>
+            <p class="note-foot">Stored as JSON in <code>.kenwise/cards/</code>, so it is versioned with your code.</p>
           </article>
           <div class="note-side">
             <p>A note is checked <b>every time it is read</b>. Kenwise keeps a fingerprint of the files under the folder from when the note was written. If the files no longer match, the note is reported as out of date and your agent knows not to trust it.</p>
@@ -154,7 +154,7 @@ Needs a look:
       <div class="wire"><span>MCP · stdio</span></div>
       <div class="node core"><span class="ico"><img src="/icon-inverse.svg" alt="" width="26" height="26"></span><div><b>kenwise mcp</b><small>local process, no ports</small></div></div>
       <div class="wire back"><span>check on every read</span></div>
-      <div class="node"><span class="ico"><svg class="i"><use href="#i-folder-check"/></svg></span><div><b>Notes in your repo</b><small>.project/cards/*.json</small></div></div>
+      <div class="node"><span class="ico"><svg class="i"><use href="#i-folder-check"/></svg></span><div><b>Notes in your repo</b><small>.kenwise/cards/*.json</small></div></div>
     </div>
     <ol class="steps">
       <li>
@@ -240,6 +240,7 @@ reason    hallucinated path: src/payments</pre>
           <tr><td><code>kenwise doctor</code></td><td>Checks Node, git, the repo, and that an agent is connected</td></tr>
           <tr><td><code>kenwise init --agent claude</code></td><td>Connects an agent (keeps a backup of its config)</td></tr>
           <tr><td><code>kenwise remove</code></td><td>Restores agent config exactly as it was</td></tr>
+          <tr><td><code>kenwise migrate</code></td><td>Moves an Orient repo's <code>.project/</code> folder to <code>.kenwise/</code></td></tr>
           <tr><td><code>kenwise ci</code></td><td>Fails a build when too many notes are out of date</td></tr>
           <tr><td><code>kenwise mcp</code></td><td>The server your agent starts (you don't run this)</td></tr>
         </table>
@@ -325,7 +326,7 @@ kenwise init --agent claude`;
 
   // Tabs
   const tabs = [...document.querySelectorAll('[role=tab]')];
-  const titles = { 't-status': '~/shop', 't-agent': 'Claude Code · kenwise (MCP)', 't-note': '.project/cards/src-billing-ff6f4ac2.json' };
+  const titles = { 't-status': '~/shop', 't-agent': 'Claude Code · kenwise (MCP)', 't-note': '.kenwise/cards/src-billing-ff6f4ac2.json' };
   const select = (t) => {
     tabs.forEach((x) => { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; document.getElementById(x.getAttribute('aria-controls')).hidden = !on; });
     document.getElementById('win-title').textContent = titles[t.id];

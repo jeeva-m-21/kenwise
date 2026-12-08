@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CardSchema, type Card } from '@orient/schema';
+import { CardSchema, type Card } from '@kenwise/schema';
 import { buildRepoTree, createSkeletonCard, getRepoDatabasePath } from '../repoMap.js';
 
 describe('Repository map (real tree + skeleton cards)', () => {
@@ -10,7 +10,8 @@ describe('Repository map (real tree + skeleton cards)', () => {
     'src/auth/routes.ts',
     'node_modules/x/index.js',
     'pnpm-lock.yaml',
-    '.project/cards/src-auth-1234.json'
+    '.project/cards/src-auth-1234.json',
+    '.kenwise/cards/src-auth-1234.json'
   ];
 
   it('builds a nested tree with folder file counts and collapses noise', () => {
@@ -26,7 +27,7 @@ describe('Repository map (real tree + skeleton cards)', () => {
     // folders sort before files
     expect(tree.children!.map((c) => c.name)).toEqual(['src', 'README.md']);
     expect(tree.noiseCount).toBe(2);
-    expect(tree.children!.some((c) => c.name === '.project')).toBe(false);
+    expect(tree.children!.some((c) => c.name === '.project' || c.name === '.kenwise')).toBe(false);
   });
 
   it('marks folders without a card as Unknown and attaches card state/role', () => {
@@ -62,7 +63,7 @@ describe('Repository map (real tree + skeleton cards)', () => {
     const b = getRepoDatabasePath('/cfg', '/home/u/repo-b');
     expect(a).not.toBe(b);
     expect(a.startsWith('/cfg/repos/')).toBe(true);
-    expect(a.endsWith('orient.db')).toBe(true);
+    expect(a.endsWith('kenwise.db')).toBe(true);
     expect(getRepoDatabasePath('/cfg', '/home/u/repo-a/')).toBe(a);
   });
 

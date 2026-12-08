@@ -1,7 +1,8 @@
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { CardSchema, type Card, type CardLevel, type StalenessState } from '@orient/schema';
+import { CardSchema, type Card, type CardLevel, type StalenessState } from '@kenwise/schema';
 import { classifyNoisePath } from './scanner.js';
+import { isDataPath } from './dataDir.js';
 
 /** A node of the real repository tree served to the web UI. */
 export interface RepoTreeNode {
@@ -98,8 +99,8 @@ export function buildRepoTree(repoName: string, files: Iterable<string>, cards: 
 
   for (const raw of files) {
     const filePath = normalizePath(raw);
-    // Orient's own card store is not part of the project being mapped.
-    if (!filePath || filePath === '.project' || filePath.startsWith('.project/')) continue;
+    // Kenwise's own data folder is not part of the project being mapped.
+    if (!filePath || isDataPath(filePath)) continue;
     if (classifyNoisePath(filePath)) {
       root.noiseCount! += 1;
       continue;
@@ -204,5 +205,5 @@ export function createSkeletonCard(options: SkeletonCardOptions): Card {
 export function getRepoDatabasePath(configDir: string, repoRoot: string): string {
   const resolved = path.resolve(repoRoot);
   const key = crypto.createHash('sha256').update(resolved).digest('hex').slice(0, 16);
-  return path.join(configDir, 'repos', `${path.basename(resolved) || 'root'}-${key}`, 'orient.db');
+  return path.join(configDir, 'repos', `${path.basename(resolved) || 'root'}-${key}`, 'kenwise.db');
 }

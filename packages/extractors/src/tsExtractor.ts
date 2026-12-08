@@ -1,4 +1,4 @@
-import type { RouteDef } from '@orient/schema';
+import type { RouteDef } from '@kenwise/schema';
 
 export interface ExtractedSymbol {
   name: string;

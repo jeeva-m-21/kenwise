@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { CardSchema, type DerivedData } from '@orient/schema';
+import { CardSchema, type DerivedData } from '@kenwise/schema';
 import {
   buildDeterministicBrief,
   criticPass,

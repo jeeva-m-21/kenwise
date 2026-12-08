@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import path from 'node:path';
-import { isBlacklistedPath, validateSafePath } from '@orient/schema';
+import { isBlacklistedPath, validateSafePath } from '@kenwise/schema';
 
 const execFileAsync = promisify(execFile);
 

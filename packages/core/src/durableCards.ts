@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { CardSchema, type Card } from '@orient/schema';
+import { CardSchema, type Card } from '@kenwise/schema';
+import { getCardsDir } from './dataDir.js';
 
 export function getCardSlug(cardPath: string): string {
   if (!cardPath || cardPath === '.' || cardPath === '') {
@@ -16,12 +17,12 @@ export function getCardSlug(cardPath: string): string {
 
 export function getCardFilePath(repoRoot: string, cardPath: string): string {
   const slug = getCardSlug(cardPath);
-  return path.join(repoRoot, '.project', 'cards', `${slug}.json`);
+  return path.join(getCardsDir(repoRoot), `${slug}.json`);
 }
 
 export function saveCardToDisk(repoRoot: string, card: Card): string {
   const validated = CardSchema.parse(card);
-  const cardsDir = path.join(repoRoot, '.project', 'cards');
+  const cardsDir = getCardsDir(repoRoot);
   if (!fs.existsSync(cardsDir)) {
     fs.mkdirSync(cardsDir, { recursive: true });
   }
@@ -59,7 +60,7 @@ export function loadCardFromDisk(repoRoot: string, cardPath: string): Card | nul
 }
 
 export function loadAllCardsFromDisk(repoRoot: string): Card[] {
-  const cardsDir = path.join(repoRoot, '.project', 'cards');
+  const cardsDir = getCardsDir(repoRoot);
   if (!fs.existsSync(cardsDir)) {
     return [];
   }
@@ -96,7 +97,7 @@ export function syncCardsToGitRef(
   repoRoot: string,
   refName = 'refs/orient/cards'
 ): string {
-  const cardsDir = path.join(repoRoot, '.project', 'cards');
+  const cardsDir = getCardsDir(repoRoot);
   if (!fs.existsSync(cardsDir)) {
     fs.mkdirSync(cardsDir, { recursive: true });
   }
@@ -153,7 +154,7 @@ export function syncCardsToGitRef(
     if (currentRef) {
       commitArgs.push('-p', currentRef);
     }
-    commitArgs.push('-m', 'orient: sync cards');
+    commitArgs.push('-m', 'kenwise: sync cards');
 
     const commitSha = execFileSync('git', commitArgs, {
       cwd: repoRoot,

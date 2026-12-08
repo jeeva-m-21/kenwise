@@ -3,7 +3,7 @@ import {
   CardSchema,
   type AuthoredData,
   type Card
-} from '@orient/schema';
+} from '@kenwise/schema';
 import {
   getCardRecordByPath,
   upsertCardRecord,

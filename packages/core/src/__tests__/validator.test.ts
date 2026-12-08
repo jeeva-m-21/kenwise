@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { validateAgentReport } from '../validator.js';
-import type { Report, Card } from '@orient/schema';
-import { nextjsGoldenCard } from '@orient/fixtures';
+import type { Report, Card } from '@kenwise/schema';
+import { nextjsGoldenCard } from '@kenwise/fixtures';
 
 describe('Hard Gate Claims Validator (SPRINT-3.3)', () => {
   const knownFiles = new Set([

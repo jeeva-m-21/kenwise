@@ -1,5 +1,5 @@
 {
-  "name": "@orient/cli",
+  "name": "@kenwise/cli",
   "version": "0.1.0",
   "type": "module",
   "bin": {
@@ -14,13 +14,13 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@orient/core": "workspace:*",
-    "@orient/daemon": "workspace:*",
-    "@orient/schema": "workspace:*",
+    "@kenwise/core": "workspace:*",
+    "@kenwise/daemon": "workspace:*",
+    "@kenwise/schema": "workspace:*",
     "commander": "^13.1.0"
   },
   "devDependencies": {
-    "@orient/fixtures": "workspace:*",
+    "@kenwise/fixtures": "workspace:*",
     "@types/node": "^22.10.1",
     "rimraf": "^6.0.1",
     "typescript": "^5.7.2"

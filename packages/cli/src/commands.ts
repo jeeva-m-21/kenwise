@@ -9,9 +9,10 @@ import {
   summarizeRepoMap,
   formatRepoSummary,
   type OrientDatabase,
-  type RepoSummary
-} from '@orient/core';
-import type { Card } from '@orient/schema';
+  type RepoSummary,
+  getDataDir
+} from '@kenwise/core';
+import type { Card } from '@kenwise/schema';
 
 export interface DoctorCheck {
   name: string;
@@ -24,13 +25,13 @@ export interface DoctorReport {
   checks: DoctorCheck[];
 }
 
-/** Reloads cards from .project/cards and checks each against the files as they are now. */
+/** Reloads cards from the data folder and checks each against the files as they are now. */
 export async function loadLiveCards(orientDb: OrientDatabase, repoRoot: string): Promise<Card[]> {
   await rebuildDatabaseCache(orientDb, repoRoot);
   return computeCardFreshness(repoRoot, listCardRecords(orientDb));
 }
 
-/** What `orient status` prints: every folder, its status and purpose, and what needs a look. */
+/** What `kenwise status` prints: every folder, its status and purpose, and what needs a look. */
 export async function getRepoStatus(
   orientDb: OrientDatabase,
   repoRoot: string,
@@ -79,7 +80,7 @@ export async function runDoctor(options: { repoRoot?: string } = {}): Promise<Do
       checks.push({
         name: 'git_repo',
         status: 'fail',
-        message: `${repoRoot} is not a git repository (Orient maps git repositories; run it from the repo root)`
+        message: `${repoRoot} is not a git repository (Kenwise maps git repositories; run it from the repo root)`
       });
     }
   }
@@ -88,18 +89,18 @@ export async function runDoctor(options: { repoRoot?: string } = {}): Promise<Do
     const file = path.join(repoRoot, rel);
     if (!fs.existsSync(file)) return false;
     try {
-      return /"orient"\s*:/.test(fs.readFileSync(file, 'utf8'));
+      return /"(kenwise|orient)"\s*:/.test(fs.readFileSync(file, 'utf8'));
     } catch {
       return false;
     }
   });
   checks.push(
     configured.length > 0
-      ? { name: 'agent_config', status: 'pass', message: `Orient is configured for agents in ${configured.join(', ')}` }
+      ? { name: 'agent_config', status: 'pass', message: `Kenwise is configured for agents in ${configured.join(', ')}` }
       : {
           name: 'agent_config',
           status: 'warn',
-          message: 'No agent is connected to Orient here yet (run `orient init --agent claude`)'
+          message: 'No agent is connected to Kenwise here yet (run `kenwise init --agent claude`)'
         }
   );
 
@@ -114,7 +115,7 @@ export function exportProjectCards(orientDb: OrientDatabase, format: 'agents-md'
   }
 
   // format === 'agents-md'
-  let md = '# Project Map (Orient)\n';
+  let md = '# Project Map (Kenwise)\n';
   md += '> Verified local-first architecture map for human engineers and AI coding agents.\n\n';
 
   const rootCard = cards.find((c) => c.level === 'repo');
@@ -213,7 +214,7 @@ export function runCiCheck(orientDb: OrientDatabase, options: CiOptions = {}): C
     for (const requiredPath of options.disallowUnreported) {
       const found = cards.find((c) => c.path === requiredPath || c.path.startsWith(requiredPath));
       if (!found) {
-        disallowedViolations.push(`Path "${requiredPath}" is unmapped in Orient cards`);
+        disallowedViolations.push(`Path "${requiredPath}" is unmapped in Kenwise cards`);
       } else if (found.state === 'Outdated' || found.state === 'Unknown') {
         disallowedViolations.push(`Path "${requiredPath}" card is currently ${found.state}`);
       }
@@ -222,9 +223,9 @@ export function runCiCheck(orientDb: OrientDatabase, options: CiOptions = {}): C
 
   const passed = thresholdPassed && disallowedViolations.length === 0;
 
-  // Snapshots go under .project/ so they never overwrite the repository's own files.
+  // Snapshots go in the data folder so they never overwrite the repository's own files.
   if (options.exportSnapshots === true && options.repoRoot) {
-    const projectDir = path.join(options.repoRoot, '.project');
+    const projectDir = getDataDir(options.repoRoot);
     fs.mkdirSync(projectDir, { recursive: true });
     fs.writeFileSync(path.join(projectDir, 'map.md'), exportProjectCards(orientDb, 'agents-md'), 'utf8');
     const contextJsonPath = path.join(projectDir, 'context.json');
@@ -253,8 +254,8 @@ export function runCiCheck(orientDb: OrientDatabase, options: CiOptions = {}): C
     );
   } else if (format === 'junit') {
     reportOutput = `<?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="orient-ci">
-  <testsuite name="Orient Architecture Health" tests="2" failures="${passed ? 0 : 1}">
+<testsuites name="kenwise-ci">
+  <testsuite name="Kenwise note freshness" tests="2" failures="${passed ? 0 : 1}">
     <testcase name="Outdated threshold check (${outdatedPercentage.toFixed(1)}% &lt;= ${maxThreshold.toFixed(1)}%)">
       ${thresholdPassed ? '' : `<failure message="Outdated cards ratio (${outdatedPercentage.toFixed(1)}%) exceeds threshold (${maxThreshold.toFixed(1)}%)" />`}
     </testcase>

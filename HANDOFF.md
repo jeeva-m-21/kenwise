@@ -34,20 +34,17 @@ Kenwise rejects made-up paths. On every read it checks each note against the fil
    - Checked at desktop and mobile widths: no console errors, no overflow; the shortcuts and copy button work.
 4. **README rewritten.**
 5. **Moved to the new repo** `jeeva-m-21/kenwise`. Everything is pushed to `main`.
+6. **Renamed the internals.**
+   - Packages are `@kenwise/*`; notes live in `.kenwise/`; the cache is in `~/.config/kenwise`; `init` writes a `kenwise` MCP entry, replacing an old `orient` one.
+   - Old Orient repos keep working (`core/src/dataDir.ts`), and the new `kenwise migrate` moves `.project/` to `.kenwise/`.
+   - Verified end to end with the MCP SDK client on a new repo and on a copy of an Orient repo: init, report, read, migrate, read again, remove.
 
-Gates: `corepack pnpm build`, `test` (29 files, 158 tests) and `lint` all pass.
+Gates: `corepack pnpm build`, `test` (30 files, 167 tests) and `lint` all pass.
 
 ## Open, in priority order
 
-1. **Redeploy the site.** The live deployment still links to `/orient`, while `main` links to `/kenwise`. Do this before the old repo is deleted. Run `cd site && npx vercel@latest deploy --prod --yes`, then `rm -f .env.local`. Then check that `curl -s https://orient-smoky.vercel.app/ | grep -c jeeva-m-21/kenwise` prints 8. (The user interrupted the last redeploy, so ask before deploying.)
-2. **Finish the rename of the internals** (`AGENTS.md` §3 item 0), with tests first:
-   - `@orient/*` packages
-   - CLI help text
-   - the MCP server key `orient` written by `init`
-   - `.project/` → `.kenwise/`, with a migration
-   - `~/.config/orient`
-   - card ids `orient:<path>`
-   - Old repos and configs must keep working.
+1. **Redeploy the site.** The live deployment still links to `/orient` and says `.project/`, while `main` links to `/kenwise` and says `.kenwise/`. Do this before the old repo is deleted. Run `cd site && npx vercel@latest deploy --prod --yes`, then `rm -f .env.local`. Then check that `curl -s https://orient-smoky.vercel.app/ | grep -c jeeva-m-21/kenwise` prints 8. (The user interrupted the last redeploy, so ask before deploying.)
+2. ~~Finish the rename of the internals~~: done (see below).
 3. **The repo root can't be described.** `report` rejects `path: ""`, because the schema has `min(1)`.
 4. **Publish to npm** as a single package, and add a `LICENSE` file (the README says MIT).
 5. **Things only the user can do:**

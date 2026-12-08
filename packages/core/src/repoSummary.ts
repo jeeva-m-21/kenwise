@@ -1,4 +1,4 @@
-import type { Card } from '@orient/schema';
+import type { Card } from '@kenwise/schema';
 import { buildRepoTree, type RepoTreeNode } from './repoMap.js';
 
 /**
@@ -98,7 +98,7 @@ const LABEL: Record<FolderStatus, string> = {
   unknown: 'cannot check'
 };
 
-/** Plain-text report for `orient status`. */
+/** Plain-text report for `kenwise status`. */
 export function formatRepoSummary(summary: RepoSummary): string {
   const lines: string[] = [];
   const { counts } = summary;

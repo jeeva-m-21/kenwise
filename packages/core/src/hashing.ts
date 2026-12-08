@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { RouteDef } from '@orient/schema';
+import type { RouteDef } from '@kenwise/schema';
 
 /**
  * Computes standard Git-compatible blob SHA-1 hash (blob <len>\0<content>).

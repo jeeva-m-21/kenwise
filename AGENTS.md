@@ -7,7 +7,7 @@
 >
 > Last updated: 2026-12-08 · Branch: `main` · Repo is **public**: `jeeva-m-21/kenwise` (moved from `jeeva-m-21/orient`, which will be deleted).
 >
-> **Renamed to Kenwise on 2026-12-08.** Done: brand (`brand/`), website (`site/`), README, new GitHub repo `jeeva-m-21/kenwise`, a `kenwise` bin alias next to `orient`. Not yet renamed: package names (`@orient/*`), the `.project/` folder, the MCP server key `orient` written by `init`, `~/.config/orient`, CLI help text.
+> **Renamed to Kenwise on 2026-12-08**, including the internals: packages are `@kenwise/*`, notes live in `.kenwise/`, the cache in `~/.config/kenwise`, and `init` writes an MCP entry named `kenwise`. Orient repos keep working (see the "Old Orient repos" row). Deliberately unchanged: internal identifiers (`createOrientMcpServer`, `OrientDatabase`, `orientDb`), card ids `orient:<path>` stored in existing notes, and the `orient` bin alias.
 >
 > **Agent-only since 2026-12-08:** the web UI (`packages/web`) and the HTTP server (`daemon/src/lifecycle.ts`, Fastify, SSE) were removed at the user's request. Kenwise is the CLI (`kenwise`, alias `orient`) plus the MCP server. The UI is in git history (commit `36791bf` and earlier) if it is ever wanted back.
 >
@@ -19,7 +19,7 @@
 
 A local tool for developers whose code was largely written by AI agents. The coding agent connects
 over MCP (`kenwise mcp`, stdio) and writes **cards** (short notes on what a folder or file is for and why
-it exists) with the `report` tool. Cards are stored as JSON in `<repo>/.project/cards/`. On every read,
+it exists) with the `report` tool. Cards are stored as JSON in `<repo>/.kenwise/cards/`. On every read,
 Kenwise checks each card against the files on disk: **Fresh**, **Outdated** (code changed since), or
 **Unknown**; folders with no card are **undescribed**. Kenwise never invents descriptions. Humans
 use `kenwise status` in the terminal. There is no UI and no network server.
@@ -33,20 +33,21 @@ Legend: ✅ works end-to-end and verified in a real repo · 🟡 partial · 🔴
 ### Core loop
 | Area | Status | Notes |
 |---|---|---|
-| `orient init --agent claude` | ✅ | Writes `.mcp.json` with absolute `node` + CLI path. Other agents (cursor, windsurf, copilot, aider): 🟡 config written, not verified with the real tools |
+| `kenwise init --agent claude` | ✅ | Writes `.mcp.json` (server key `kenwise`, replacing an old `orient` entry) with absolute `node` + CLI path. Other agents (cursor, windsurf, copilot, aider): 🟡 config written, not verified with the real tools |
 | Agent `report` creates/updates cards | ✅ | Creates skeleton card if missing; applies verified items, rejects paths that don't exist |
 | Fresh / Outdated detection | ✅ | Content fingerprint of files under the path at report time (`meta.anchor.tree`), recomputed on **every** MCP read and in `status`/`ci` (`core/src/freshness.ts`) |
-| Cards written by another session show up | ✅ | Each read reloads `.project/cards` (each agent session runs its own `orient mcp`) |
+| Cards written by another session show up | ✅ | Each read reloads the cards from disk (each agent session runs its own `kenwise mcp`) |
 | `get_map` MCP tool | ✅ | Every folder with status fresh/outdated/empty/undescribed + purpose + needsAttention (`core/src/repoSummary.ts`) |
 | `get_folder` / `get_file` | ✅ | Live status; an existing path with no card returns `status: "undescribed"` + hint (not an error); a non-existent path is an error |
-| `orient status` | ✅ | Plain-text folder map with statuses (`--json`, `--depth`) |
-| `orient doctor` | ✅ | node, git, is-a-git-repo (fail), agent configured (warn) |
-| `orient ci` | ✅ | Uses live freshness. `--export` writes `.project/map.md` + `.project/context.json`. It used to **overwrite the repo's AGENTS.md**: fixed, with a regression test |
-| `orient remove` | ✅ | Verified 2026-12-08: restores/deletes `.mcp.json` exactly |
-| Per-repo cache DB | ✅ | `~/.config/orient/repos/<name>-<hash>/orient.db`; durable store is `.project/cards/*.json` |
+| `kenwise status` | ✅ | Plain-text folder map with statuses (`--json`, `--depth`) |
+| `kenwise doctor` | ✅ | node, git, is-a-git-repo (fail), agent configured (warn; accepts `kenwise` or old `orient` keys) |
+| `kenwise ci` | ✅ | Uses live freshness. `--export` writes `map.md` + `context.json` into the data folder. It used to **overwrite the repo's AGENTS.md**: fixed, with a regression test |
+| `kenwise remove` | ✅ | Verified 2026-12-08: restores/deletes `.mcp.json` exactly |
+| Per-repo cache DB | ✅ | `~/.config/kenwise/repos/<name>-<hash>/kenwise.db` (rebuildable); durable store is `.kenwise/cards/*.json` |
 | MCP `get_overview`, `find_for_task`, `get_conventions`, `get_impact` | 🟡 | Work against stored cards; `get_impact` needs import edges, which nothing computes yet |
 
-| `kenwise` command | ✅ | Bin alias next to `orient` in `packages/cli/package.json`; `cd packages/cli && npm link` puts it on PATH (verified) |
+| `kenwise` command | ✅ | Bin next to the `orient` alias in `packages/cli/package.json`; `cd packages/cli && npm link` puts it on PATH (verified) |
+| Old Orient repos | ✅ | `core/src/dataDir.ts`: a repo with `.project/cards` and no `.kenwise` keeps using `.project`; `kenwise migrate` renames `.project` → `.kenwise`; `remove` finds a manifest in either folder. Verified end to end 2026-12-08 on a copy of an Orient demo repo |
 | Describing the repo root | 🔴 | `report` rejects `path: ""` (schema `min(1)`), so `status` always prints "the repository itself is not described". Decide on `"."` or `""` for the root and test it |
 
 ### Card content (`derived` fields)
@@ -58,7 +59,7 @@ Legend: ✅ works end-to-end and verified in a real repo · 🟡 partial · 🔴
 ### Quality gates
 | Gate | Status |
 |---|---|
-| `corepack pnpm build` / `test` (158 unit tests) / `lint` | ✅ all green |
+| `corepack pnpm build` / `test` (167 unit tests) / `lint` | ✅ all green |
 | Real MCP end-to-end | ✅ Verified 2026-12-08 with the MCP SDK client over stdio on a scratch clone: two separate sessions, report → read back in the other session → edit a file → `Outdated`; nonexistent path rejected; undescribed folder reported |
 
 ### Not started / aspirational (described in docs, not in product)
@@ -68,7 +69,6 @@ Legend: ✅ works end-to-end and verified in a real repo · 🟡 partial · 🔴
 
 ## 3. Prioritized next work (highest ROI first)
 
-0. **Finish the rename** (internals still say Orient): package names `@orient/*` → `@kenwise/*`, CLI help text/program name, the MCP server key `orient` written by `init` (keep reading old configs), `.project/` → `.kenwise/` with a migration that moves existing cards, `~/.config/orient` → `~/.config/kenwise`, card ids `orient:<path>`. TDD each step; old repos must keep working.
 1. **Let agents describe the repo root** (see the 🔴 row above).
 2. **Publish to npm** as one package (bundle cli+daemon+core+schema), so `.mcp.json` can say `npx <pkg> mcp` instead of an absolute path. Consider `node:sqlite` instead of `better-sqlite3` (native build). Add a LICENSE first.
 3. **Performance**: every MCP read re-fingerprints the cards' files (the root card hashes the whole repo). Cache fingerprints by file mtime/size.
@@ -91,11 +91,11 @@ corepack pnpm lint
 Run it on a real repo **without polluting it or your config**:
 ```bash
 S=$(mktemp -d); git clone -q /path/to/some/repo $S/repo; cd $S/repo
-HOME=$S/home node /path/to/orient/packages/cli/dist/bin.js init --agent claude
-HOME=$S/home node /path/to/orient/packages/cli/dist/bin.js status         # folder map with statuses
-HOME=$S/home node /path/to/orient/packages/cli/dist/bin.js mcp            # MCP stdio server (what agents run)
+HOME=$S/home node /path/to/kenwise/packages/cli/dist/bin.js init --agent claude
+HOME=$S/home node /path/to/kenwise/packages/cli/dist/bin.js status         # folder map with statuses
+HOME=$S/home node /path/to/kenwise/packages/cli/dist/bin.js mcp            # MCP stdio server (what agents run)
 ```
-`report` writes `.project/cards/` into the target repo, so use a scratch clone when testing.
+`report` writes `.kenwise/cards/` into the target repo, so use a scratch clone when testing.
 
 Rules that keep things working:
 - **TDD**: add/adjust a failing vitest test first (tests live in `packages/*/src/__tests__/`).
@@ -119,13 +119,14 @@ Rules that keep things working:
 | `packages/schema/src/card.ts`, `contracts.ts` | Zod schemas: `Card`, `Report` (agent payload), events |
 | `packages/core/src/repoMap.ts` | `buildRepoTree`, `createSkeletonCard`, `getRepoDatabasePath`, `isTestFile` |
 | `packages/core/src/freshness.ts` | `fingerprintPath`, `computeCardFreshness` |
-| `packages/core/src/durableCards.ts` | `.project/cards/*.json` read/write + history |
+| `packages/core/src/dataDir.ts` | Data folder (`.kenwise`, legacy `.project`), user config dir, `migrateLegacyDataDir` |
+| `packages/core/src/durableCards.ts` | `.kenwise/cards/*.json` read/write + history |
 | `packages/core/src/db.ts` | SQLite cache (`better-sqlite3`), `rebuildDatabaseCache` |
 | `packages/core/src/validator.ts` | Report hard-gate (path existence, sanitization) |
 | `packages/core/src/concurrency.ts` | `applyCardUpdate` (OCC + per-path mutex) |
-| `packages/core/src/repoSummary.ts` | `summarizeRepoMap`, `formatRepoSummary` (used by `get_map` and `orient status`) |
+| `packages/core/src/repoSummary.ts` | `summarizeRepoMap`, `formatRepoSummary` (used by `get_map` and `kenwise status`) |
 | `packages/daemon/src/mcp.ts` | MCP server + tools; live freshness on reads; `report` handler |
-| `packages/cli/src/bin.ts` | `kenwise`/`orient` status|doctor|mcp|ci|init|remove |
+| `packages/cli/src/bin.ts` | `kenwise` (alias `orient`) status|doctor|mcp|ci|init|remove|migrate |
 | `packages/cli/src/commands.ts` | `getRepoStatus`, `loadLiveCards`, `runDoctor`, `runCiCheck` |
 | `packages/cli/src/adapters.ts` | Agent config writers (`kenwise init`) |
 | `site/` | Website (static, no build). Rules in `site/DESIGN.md` |
@@ -141,6 +142,6 @@ Rules that keep things working:
 | Website (`site/`) | done: Langfuse-inspired rebuild (Geist + Geist Mono + Archivo, Lucide sprite, real demo-repo output, interactive out-of-date demo). Verified at 1440 and mobile widths: no console errors, no overflow. **Live: https://orient-smoky.vercel.app** (deploy: `npx vercel@latest deploy --prod --yes` inside `site/`, then delete `site/.env.local` if it appears). ⚠ The live deployment still links to `github.com/jeeva-m-21/orient`; `main` links to `/kenwise`. Redeploy before the old repo is deleted. `kenwise.vercel.app` belongs to an unrelated quiz app named Kenwise, so the URL stays `orient-smoky` unless the user gets a domain |
 | README | done: Kenwise branding, real `status` output, install via `npm link` |
 | Repo move | done: everything pushed to `jeeva-m-21/kenwise` `main`. Topics couldn't be set (token 403); the user can set them in the GitHub UI |
-| Rename internals | open: §3 item 0 |
+| Rename internals | done 2026-12-08 (see header). README and `site/` text updated; **site not redeployed yet** |
 
 Update this table and §2 when you finish something. Keep entries factual: what you verified, how.

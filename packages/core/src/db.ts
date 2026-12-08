@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import { CardSchema, type Card } from '@orient/schema';
+import { CardSchema, type Card } from '@kenwise/schema';
+import { getCardsDir } from './dataDir.js';
 
 export interface OrientDatabase {
   raw: Database.Database;
@@ -226,7 +227,7 @@ export async function rebuildDatabaseCache(
 ): Promise<{ restoredCards: number; indexedFiles: number }> {
   initDatabase(orientDb.raw);
 
-  const cardsDir = durableCardsDir || path.join(projectPath, '.project', 'cards');
+  const cardsDir = durableCardsDir || getCardsDir(projectPath);
   let restoredCards = 0;
 
   if (fs.existsSync(cardsDir)) {

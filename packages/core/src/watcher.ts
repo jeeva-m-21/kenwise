@@ -1,6 +1,6 @@
 import path from 'node:path';
 import chokidar, { type FSWatcher } from 'chokidar';
-import { isBlacklistedPath } from '@orient/schema';
+import { isBlacklistedPath } from '@kenwise/schema';
 import { classifyNoisePath } from './scanner.js';
 
 export type WatcherEvent =

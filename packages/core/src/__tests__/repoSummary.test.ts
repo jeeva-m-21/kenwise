@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { Card } from '@orient/schema';
+import type { Card } from '@kenwise/schema';
 import { createSkeletonCard } from '../repoMap.js';
 import { summarizeRepoMap, formatRepoSummary } from '../repoSummary.js';
 

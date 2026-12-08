@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { openDatabase, initDatabase, upsertCardRecord, type OrientDatabase } from '../db.js';
 import { initFtsIndex, searchTask } from '../search.js';
-import type { Card } from '@orient/schema';
+import type { Card } from '@kenwise/schema';
 
 describe('BM25 Lexical Task Search & 1-Hop Graph Retrieval (SPRINT-5.3)', () => {
   let tmpDir: string;

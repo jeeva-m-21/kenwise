@@ -4,7 +4,7 @@ import {
   CardSchema,
   RoleEnum,
   type Role
-} from '@orient/schema';
+} from '@kenwise/schema';
 
 export interface DeterministicBrief {
   path: string;
@@ -243,7 +243,7 @@ function generateHeuristicCard(
 }
 
 /**
- * Generates an Orient card using the configured backend (heuristic fallback, local Ollama, or custom provider),
+ * Generates a Kenwise card using the configured backend (heuristic fallback, local Ollama, or custom provider),
  * executes the critic pass, and caches the result.
  */
 export async function generateCardWithBackend(options: CardGenerationOptions): Promise<Card> {
@@ -266,7 +266,7 @@ export async function generateCardWithBackend(options: CardGenerationOptions): P
   if (backend === 'heuristic') {
     rawCard = generateHeuristicCard(options, brief);
   } else if (backend === 'custom' && options.provider) {
-    const prompt = `Generate an Orient card strictly conforming to JSON for directory: ${options.path}\nBrief:\n${JSON.stringify(brief, null, 2)}`;
+    const prompt = `Generate a Kenwise card strictly conforming to JSON for directory: ${options.path}\nBrief:\n${JSON.stringify(brief, null, 2)}`;
     const output = await options.provider(prompt);
     const parsed = JSON.parse(output);
 

@@ -1,4 +1,4 @@
-import type { Card } from '@orient/schema';
+import type { Card } from '@kenwise/schema';
 
 export const nextjsGoldenCard: Card = {
   id: 'fixture-nextjs:repo',

@@ -6,7 +6,7 @@ import {
   sanitizeCardText,
   isBlacklistedPath,
   validateSafePath
-} from '@orient/schema';
+} from '@kenwise/schema';
 
 export interface ValidationContext {
   repoRoot: string;

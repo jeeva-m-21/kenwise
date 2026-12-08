@@ -4,9 +4,9 @@ import path from 'node:path';
 import os from 'node:os';
 import { execSync } from 'node:child_process';
 import { createOrientMcpServer } from '../mcp.js';
-import { openDatabase, initDatabase, upsertCardRecord, type OrientDatabase } from '@orient/core';
-import { nextjsGoldenCard } from '@orient/fixtures';
-import type { Card } from '@orient/schema';
+import { openDatabase, initDatabase, upsertCardRecord, type OrientDatabase } from '@kenwise/core';
+import { nextjsGoldenCard } from '@kenwise/fixtures';
+import type { Card } from '@kenwise/schema';
 
 describe('Model Context Protocol (MCP) Tools (SPRINT-4.4)', () => {
   let tempDir: string;
@@ -172,7 +172,7 @@ describe('Model Context Protocol (MCP) Tools (SPRINT-4.4)', () => {
     expect(card.why).toBe('Billing is isolated from HTTP routes');
     expect(card.level).toBe('folder');
     expect(card.status).toBe('Fresh');
-    expect(fs.existsSync(path.join(tempDir, '.project', 'cards'))).toBe(true);
+    expect(fs.existsSync(path.join(tempDir, '.kenwise', 'cards'))).toBe(true);
   });
 
   it('applies verified items even when another item in the same report is rejected', async () => {

@@ -1,5 +1,5 @@
 {
-  "name": "@orient/extractors",
+  "name": "@kenwise/extractors",
   "version": "0.1.0",
   "type": "module",
   "main": "./dist/index.js",
@@ -17,10 +17,10 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@orient/schema": "workspace:*"
+    "@kenwise/schema": "workspace:*"
   },
   "devDependencies": {
-    "@orient/fixtures": "workspace:*",
+    "@kenwise/fixtures": "workspace:*",
     "rimraf": "^6.0.1",
     "typescript": "^5.7.2"
   }

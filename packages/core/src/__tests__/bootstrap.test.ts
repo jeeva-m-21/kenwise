@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CardSchema } from '@orient/schema';
+import { CardSchema } from '@kenwise/schema';
 import { generateBootstrapPrompt, parseAgentCardResponse, GOLDEN_EXAMPLE_CARD } from '../bootstrap.js';
 
 describe('Cold Start Bootstrap Prompt Generator (SPRINT-5.1)', () => {
@@ -25,7 +25,7 @@ describe('Cold Start Bootstrap Prompt Generator (SPRINT-5.1)', () => {
     expect(prompt).toContain('140 characters');
     expect(prompt).toContain('200 characters');
     expect(prompt).toContain('role');
-    expect(prompt).toContain('.project/cards/');
+    expect(prompt).toContain('.kenwise/cards/');
 
     // Must explain submission options (file write or MCP report)
     expect(prompt).toContain('report');

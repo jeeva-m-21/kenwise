@@ -51,7 +51,7 @@ describe('Agent Adapters & Config Manifest (SPRINT-8.1)', () => {
   it('generates config modifications and formatted diff preview', () => {
     const mod = generateAgentConfig('cursor', tempRepo);
     expect(mod.relPath).toBe('.cursor/mcp.json');
-    expect(mod.content).toContain('orient');
+    expect(mod.content).toContain('"kenwise"');
     expect(mod.content).toContain('mcp');
 
     const diff = previewConfigDiff(mod);
@@ -86,14 +86,14 @@ describe('Agent Adapters & Config Manifest (SPRINT-8.1)', () => {
       fs.readFileSync(path.join(tempRepo, '.cursor', 'mcp.json'), 'utf8')
     );
     expect(updatedCursorConfig.mcpServers.existingTool).toBeDefined();
-    expect(updatedCursorConfig.mcpServers.orient).toBeDefined();
-    expect(updatedCursorConfig.mcpServers.orient.args.at(-1)).toBe('mcp');
+    expect(updatedCursorConfig.mcpServers.kenwise).toBeDefined();
+    expect(updatedCursorConfig.mcpServers.kenwise.args.at(-1)).toBe('mcp');
 
     // Verify Claude config was created
     expect(fs.existsSync(path.join(tempRepo, '.mcp.json'))).toBe(true);
 
     // Verify Manifest exists
-    const manifestPath = path.join(tempRepo, '.project', 'manifest.json');
+    const manifestPath = path.join(tempRepo, '.kenwise', 'manifest.json');
     expect(fs.existsSync(manifestPath)).toBe(true);
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     expect(manifest.entries.length).toBe(2);
@@ -127,6 +127,26 @@ describe('Agent Adapters & Config Manifest (SPRINT-8.1)', () => {
     expect(fs.existsSync(path.join(tempRepo, '.mcp.json'))).toBe(false);
 
     // 5. Verify manifest file was removed
-    expect(fs.existsSync(path.join(tempRepo, '.project', 'manifest.json'))).toBe(false);
+    expect(fs.existsSync(path.join(tempRepo, '.kenwise', 'manifest.json'))).toBe(false);
+  });
+
+  it('replaces an old Orient server entry instead of adding a second server', async () => {
+    const legacy = { mcpServers: { orient: { command: 'node', args: ['/old/bin.js', 'mcp'] }, other: { command: 'x' } } };
+    fs.writeFileSync(path.join(tempRepo, '.mcp.json'), JSON.stringify(legacy));
+    await applyAgentConfigs(tempRepo, { agents: ['claude'] });
+    const servers = JSON.parse(fs.readFileSync(path.join(tempRepo, '.mcp.json'), 'utf8')).mcpServers;
+    expect(Object.keys(servers).sort()).toEqual(['kenwise', 'other']);
+
+    await removeAgentConfigs(tempRepo);
+    expect(JSON.parse(fs.readFileSync(path.join(tempRepo, '.mcp.json'), 'utf8'))).toEqual(legacy);
+  });
+
+  it('still removes an install made by Orient (manifest in .project)', async () => {
+    fs.mkdirSync(path.join(tempRepo, '.project', 'cards'), { recursive: true });
+    await applyAgentConfigs(tempRepo, { agents: ['claude'] });
+    expect(fs.existsSync(path.join(tempRepo, '.project', 'manifest.json'))).toBe(true);
+    const result = await removeAgentConfigs(tempRepo);
+    expect(result.success).toBe(true);
+    expect(fs.existsSync(path.join(tempRepo, '.mcp.json'))).toBe(false);
   });
 });

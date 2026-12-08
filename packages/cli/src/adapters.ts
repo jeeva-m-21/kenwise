@@ -1,15 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { getDataDir, LEGACY_DATA_DIR_NAME } from '@kenwise/core';
 
 /**
- * How an agent should launch the Orient MCP server. Uses this exact Node
- * binary and CLI file, so it works without `orient` being on PATH (e.g. when
+ * How an agent should launch the Kenwise MCP server. Uses this exact Node
+ * binary and CLI file, so it works without `kenwise` being on PATH (e.g. when
  * running from a source checkout rather than a global npm install).
  */
 export function orientMcpLaunch(): { command: string; args: string[] } {
   const bin = path.join(import.meta.dirname, 'bin.js');
-  return fs.existsSync(bin) ? { command: process.execPath, args: [bin, 'mcp'] } : { command: 'orient', args: ['mcp'] };
+  return fs.existsSync(bin) ? { command: process.execPath, args: [bin, 'mcp'] } : { command: 'kenwise', args: ['mcp'] };
 }
 
 export type SupportedAgent = 'claude' | 'cursor' | 'windsurf' | 'copilot' | 'aider';
@@ -144,21 +145,24 @@ export function generateAgentConfig(agent: SupportedAgent, repoRoot: string): Co
         baseJson = {};
       }
     }
+    // Replace an entry written by Orient (Kenwise's old name) so the agent doesn't start two servers.
+    const { orient: _legacy, ...otherServers } = baseJson.mcpServers || {};
+    void _legacy;
     const mergedJson = {
       ...baseJson,
       mcpServers: {
-        ...(baseJson.mcpServers || {}),
-        orient: orientMcpLaunch()
+        ...otherServers,
+        kenwise: orientMcpLaunch()
       }
     };
     newContent = JSON.stringify(mergedJson, null, 2) + '\n';
   } else if (agent === 'copilot') {
     const copilotSnippet =
-      '\n<!-- ORIENT:START -->\n# Orient Project Map\nOrient provides real-time architectural context via MCP.\n<!-- ORIENT:END -->\n';
+      '\n<!-- KENWISE:START -->\n# Kenwise\nBefore working in this repo, call the kenwise get_map tool. After changing code, call report describing each folder you created or changed.\n<!-- KENWISE:END -->\n';
     newContent = beforeContent ? beforeContent + copilotSnippet : copilotSnippet.trimStart();
   } else if (agent === 'aider') {
     const aiderSnippet =
-      '\n# Orient MCP integration\nread: [AGENTS.md]\n';
+      '\n# Kenwise MCP integration\nread: [AGENTS.md]\n';
     newContent = beforeContent ? beforeContent + aiderSnippet : aiderSnippet.trimStart();
   }
 
@@ -235,8 +239,8 @@ export async function applyAgentConfigs(
     configuredAgents.push(agent);
   }
 
-  // Write .project/manifest.json
-  const projectDir = path.join(repoRoot, '.project');
+  // Write the install manifest into the data folder (.kenwise, or .project in an Orient repo)
+  const projectDir = getDataDir(repoRoot);
   if (!fs.existsSync(projectDir)) {
     fs.mkdirSync(projectDir, { recursive: true });
   }
@@ -262,12 +266,14 @@ export async function applyAgentConfigs(
  * Cleanly removes configurations using manifest and restores bit-for-bit previous file content.
  */
 export async function removeAgentConfigs(repoRoot: string): Promise<RemoveResult> {
-  const manifestPath = path.join(repoRoot, '.project', 'manifest.json');
-  if (!fs.existsSync(manifestPath)) {
+  const manifestPath = [getDataDir(repoRoot), path.join(repoRoot, LEGACY_DATA_DIR_NAME)]
+    .map((dir) => path.join(dir, 'manifest.json'))
+    .find((p) => fs.existsSync(p));
+  if (!manifestPath) {
     return {
       success: false,
       revertedEntries: [],
-      message: 'No config manifest found in .project/manifest.json'
+      message: 'Nothing to remove: no install manifest in .kenwise/ (or .project/ from Orient)'
     };
   }
 

@@ -1,4 +1,4 @@
-import type { RouteDef } from '@orient/schema';
+import type { RouteDef } from '@kenwise/schema';
 import type { ExtractedImport, ExtractedSymbol } from './tsExtractor.js';
 
 export interface ExtractedPythonFacts {

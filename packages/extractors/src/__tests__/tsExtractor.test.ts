@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getFixturePath } from '@orient/fixtures';
+import { getFixturePath } from '@kenwise/fixtures';
 import { extractTypeScriptFacts } from '../index.js';
 
 describe('TypeScript/JavaScript Language Extractor (SPRINT-2.2)', () => {

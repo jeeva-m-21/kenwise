@@ -21,14 +21,14 @@ When an AI coding agent writes most of your code, you lose track of what's in yo
 - **Notes go out of date with the code.** Kenwise keeps a fingerprint of the files under each note. When they change, the note is reported as **out of date** instead of being trusted.
 - **Missing stays missing.** A folder nobody described is shown as *not described*. Kenwise never writes a description itself.
 
-Everything runs on your machine: no server, no account, no network listener. Notes are JSON files in your repo (`.project/cards/`), so they're reviewed and versioned with the code.
+Everything runs on your machine: no server, no account, no network listener. Notes are JSON files in your repo (`.kenwise/cards/`), so they're reviewed and versioned with the code.
 
-> Kenwise was called **Orient** until December 2026. Some internals (package names, the `.project/` folder, the MCP server name `orient`) still use the old name and will be renamed.
+> Kenwise was called **Orient** until December 2026. Repos set up with Orient keep working: Kenwise still reads their `.project/` folder, and `kenwise migrate` moves it to `.kenwise/`. The old `orient` command still works too.
 
 ## How it works
 
 ```
-your agent ──MCP (stdio)──▶ kenwise mcp ──▶ .project/cards/*.json   (in your repo)
+your agent ──MCP (stdio)──▶ kenwise mcp ──▶ .kenwise/cards/*.json   (in your repo)
                                  │
                                  └── checks every note against the files on disk, on every read
 ```
@@ -108,9 +108,8 @@ After changing code, call report describing each folder you created or changed.
 | `kenwise init --agent <name>` | Connects an agent (writes its MCP config; keeps a backup) |
 | `kenwise remove` | Restores the agent config files exactly as they were before `init` |
 | `kenwise ci [--max-outdated 15%] [--format tap\|junit\|json] [--export]` | Fails a CI build when too many notes are out of date |
+| `kenwise migrate` | Moves an Orient repo's `.project/` folder to `.kenwise/` (commit the move afterwards) |
 | `kenwise mcp` | The MCP server your agent starts (you don't run this yourself) |
-
-The old `orient` command still works and does the same thing.
 
 ## Agents
 
@@ -139,7 +138,7 @@ corepack pnpm lint
 | Path | Role |
 |---|---|
 | `packages/cli` | The `kenwise` command |
-| `packages/daemon` | The MCP server (`createOrientMcpServer`) |
+| `packages/daemon` | The MCP server |
 | `packages/core` | Repo scanning, freshness checks, note storage, report validation, the repo summary |
 | `packages/schema` | Zod schemas for notes and agent reports |
 | `packages/extractors` | TS/Python analysis (not wired in yet) |

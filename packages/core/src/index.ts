@@ -16,3 +16,4 @@ export * from './search.js';
 export * from './repoMap.js';
 export * from './freshness.js';
 export * from './repoSummary.js';
+export * from './dataDir.js';

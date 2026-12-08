@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { nextjsGoldenCard } from '@orient/fixtures';
+import { nextjsGoldenCard } from '@kenwise/fixtures';
 import {
   initDatabase,
   openDatabase,
@@ -12,7 +12,7 @@ import {
   rebuildDatabaseCache,
   type OrientDatabase
 } from '../db.js';
-import type { Card } from '@orient/schema';
+import type { Card } from '@kenwise/schema';
 
 describe('SQLite Database Engine & Cache Self-Healing (SPRINT-3.1)', () => {
   let tempDir: string;

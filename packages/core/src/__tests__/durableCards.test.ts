@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execSync } from 'node:child_process';
-import { nextjsGoldenCard } from '@orient/fixtures';
+import { nextjsGoldenCard } from '@kenwise/fixtures';
 import {
   getCardFilePath,
   saveCardToDisk,
@@ -13,9 +13,9 @@ import {
   syncCardsToGitRef,
   loadCardsFromGitRef
 } from '../durableCards.js';
-import type { Card } from '@orient/schema';
+import type { Card } from '@kenwise/schema';
 
-describe('Durable Card Storage (.project/cards/) (SPRINT-3.2)', () => {
+describe('Durable Card Storage (.kenwise/cards/) (SPRINT-3.2)', () => {
   let tempRepo: string;
 
   const sampleCard: Card = {
@@ -43,10 +43,10 @@ describe('Durable Card Storage (.project/cards/) (SPRINT-3.2)', () => {
 
   it('generates consistent deterministic file paths for repo, folder, and file cards', () => {
     const rootPath = getCardFilePath(tempRepo, '');
-    expect(rootPath).toBe(path.join(tempRepo, '.project', 'cards', '_root.json'));
+    expect(rootPath).toBe(path.join(tempRepo, '.kenwise', 'cards', '_root.json'));
 
     const folderPath = getCardFilePath(tempRepo, 'packages/core');
-    expect(folderPath).toContain('.project/cards');
+    expect(folderPath).toContain('.kenwise/cards');
     expect(folderPath.endsWith('.json')).toBe(true);
 
     // Deterministic: multiple calls return exact same file path
@@ -68,7 +68,7 @@ describe('Durable Card Storage (.project/cards/) (SPRINT-3.2)', () => {
     expect(allCards[0]?.path).toBe('packages/core');
   });
 
-  it('maintains content-addressed immutable version snapshots under .project/cards/.history/', () => {
+  it('maintains content-addressed immutable version snapshots under .kenwise/cards/.history/', () => {
     saveCardToDisk(tempRepo, sampleCard);
 
     // Save updated version 2
@@ -82,7 +82,7 @@ describe('Durable Card Storage (.project/cards/) (SPRINT-3.2)', () => {
     };
     saveCardToDisk(tempRepo, v2Card);
 
-    const historyDir = path.join(tempRepo, '.project', 'cards', '.history');
+    const historyDir = path.join(tempRepo, '.kenwise', 'cards', '.history');
     expect(fs.existsSync(historyDir)).toBe(true);
 
     // Check that historical snapshots exist

@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import { CardSchema, type Card } from '@orient/schema';
+import { CardSchema, type Card } from '@kenwise/schema';
 import type { OrientDatabase } from './db.js';
 
 export interface TaskSearchMatch {

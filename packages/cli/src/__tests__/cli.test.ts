@@ -9,8 +9,8 @@ import {
   runCiCheck
 } from '../commands.js';
 import { execSync } from 'node:child_process';
-import { openDatabase, initDatabase, upsertCardRecord, type OrientDatabase } from '@orient/core';
-import { nextjsGoldenCard } from '@orient/fixtures';
+import { openDatabase, initDatabase, upsertCardRecord, type OrientDatabase } from '@kenwise/core';
+import { nextjsGoldenCard } from '@kenwise/fixtures';
 
 describe('CLI Commands & Diagnostics (SPRINT-4.5)', () => {
   let tempConfigDir: string;
@@ -48,9 +48,14 @@ describe('CLI Commands & Diagnostics (SPRINT-4.5)', () => {
     expect(byName.get('git_repo')?.status).toBe('pass');
     expect(byName.get('agent_config')?.status).toBe('warn');
 
-    fs.writeFileSync(path.join(tempRepo, '.mcp.json'), JSON.stringify({ mcpServers: { orient: {} } }));
+    fs.writeFileSync(path.join(tempRepo, '.mcp.json'), JSON.stringify({ mcpServers: { kenwise: {} } }));
     const configured = await runDoctor({ repoRoot: tempRepo });
     expect(configured.checks.find((c) => c.name === 'agent_config')?.status).toBe('pass');
+
+    // Configs written by Orient (the old name) still count
+    fs.writeFileSync(path.join(tempRepo, '.mcp.json'), JSON.stringify({ mcpServers: { orient: {} } }));
+    const legacy = await runDoctor({ repoRoot: tempRepo });
+    expect(legacy.checks.find((c) => c.name === 'agent_config')?.status).toBe('pass');
   });
 
   it('fails doctor outside a git repository', async () => {
@@ -71,7 +76,7 @@ describe('CLI Commands & Diagnostics (SPRINT-4.5)', () => {
 
   it('exports cards to AGENTS.md markdown and structured JSON formats', () => {
     const mdExport = exportProjectCards(orientDb, 'agents-md');
-    expect(mdExport).toContain('# Project Map (Orient)');
+    expect(mdExport).toContain('# Project Map (Kenwise)');
     expect(mdExport).toContain('Next.js App Router e-commerce web application');
 
     const jsonExport = exportProjectCards(orientDb, 'json');
@@ -107,10 +112,10 @@ describe('CLI Commands & Diagnostics (SPRINT-4.5)', () => {
       expect(result.outdatedPercentage).toBe(0);
       expect(result.reportOutput).toContain('ok 1');
 
-      // Exports go under .project/ and never overwrite the repository's own AGENTS.md
+      // Exports go under .kenwise/ and never overwrite the repository's own AGENTS.md
       expect(fs.existsSync(path.join(tempRepo, 'AGENTS.md'))).toBe(false);
-      expect(fs.existsSync(path.join(tempRepo, '.project', 'map.md'))).toBe(true);
-      expect(fs.existsSync(path.join(tempRepo, '.project', 'context.json'))).toBe(true);
+      expect(fs.existsSync(path.join(tempRepo, '.kenwise', 'map.md'))).toBe(true);
+      expect(fs.existsSync(path.join(tempRepo, '.kenwise', 'context.json'))).toBe(true);
     });
 
     it('fails when outdated cards exceed the specified threshold', () => {

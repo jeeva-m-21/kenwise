@@ -1,4 +1,4 @@
-import type { CardLevel, StalenessState } from '@orient/schema';
+import type { CardLevel, StalenessState } from '@kenwise/schema';
 import type { StalenessEvaluationInput } from './staleness.js';
 
 export interface PairwiseScenario {

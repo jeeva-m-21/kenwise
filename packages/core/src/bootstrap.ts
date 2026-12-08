@@ -1,4 +1,4 @@
-import { CardSchema, type Card, RoleEnum } from '@orient/schema';
+import { CardSchema, type Card, RoleEnum } from '@kenwise/schema';
 
 export interface BootstrapContext {
   repoName: string;
@@ -84,7 +84,7 @@ export const GOLDEN_EXAMPLE_CARD: Card = {
 
 /**
  * Generates a structured bootstrap prompt for AI coding agents (Claude Code, Cursor, Windsurf)
- * to inspect unmapped folders and generate initial verified Orient cards.
+ * to inspect unmapped folders and generate initial verified Kenwise cards.
  */
 export function generateBootstrapPrompt(context: BootstrapContext): string {
   const allowedRoles = RoleEnum.options.join(', ');
@@ -93,10 +93,10 @@ export function generateBootstrapPrompt(context: BootstrapContext): string {
   const portsSummary = context.ports?.length ? context.ports.join(', ') : 'None detected';
   const folderList = context.folders.map((f) => `- \`${f}\``).join('\n');
 
-  return `# Orient Project Map — Cold Start Bootstrap Request
+  return `# Kenwise Project Map — Cold Start Bootstrap Request
 
 You are assisting with the initial cold-start mapping of the repository **${context.repoName}**.
-Orient maintains a verified dual-audience project map eliminating comprehension debt for humans and providing structured memory for coding agents.
+Kenwise maintains a verified dual-audience project map eliminating comprehension debt for humans and providing structured memory for coding agents.
 
 ## Repository Overview
 - **Name:** ${context.repoName}
@@ -117,8 +117,8 @@ ${folderList}
    - **keyFiles**: 1 to 5 most central or representative files in this directory.
    - **dependencies**: Other internal directories or modules this directory depends on.
 3. Submit each card either by:
-   - Writing the card JSON to \`.project/cards/<path-slug>.json\` (e.g. \`.project/cards/src-auth.json\`).
-   - Or submitting via the Orient MCP server \`report\` tool.
+   - Writing the card JSON to \`.kenwise/cards/<path-slug>.json\` (e.g. \`.kenwise/cards/src-auth.json\`).
+   - Or submitting via the Kenwise MCP server \`report\` tool.
 
 ## Strict Card Schema Specification
 Each card must strictly conform to the following JSON structure:

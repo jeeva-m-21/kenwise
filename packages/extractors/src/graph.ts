@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { KeyFile } from '@orient/schema';
+import type { KeyFile } from '@kenwise/schema';
 
 export interface DependencyGraph {
   nodes: Set<string>;

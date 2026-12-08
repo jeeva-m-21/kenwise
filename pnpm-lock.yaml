@@ -26,20 +26,20 @@ importers:
 
   packages/cli:
     dependencies:
-      '@orient/core':
+      '@kenwise/core':
         specifier: workspace:*
         version: link:../core
-      '@orient/daemon':
+      '@kenwise/daemon':
         specifier: workspace:*
         version: link:../daemon
-      '@orient/schema':
+      '@kenwise/schema':
         specifier: workspace:*
         version: link:../schema
       commander:
         specifier: ^13.1.0
         version: 13.1.0
     devDependencies:
-      '@orient/fixtures':
+      '@kenwise/fixtures':
         specifier: workspace:*
         version: link:../fixtures
       '@types/node':
@@ -54,7 +54,7 @@ importers:
 
   packages/core:
     dependencies:
-      '@orient/schema':
+      '@kenwise/schema':
         specifier: workspace:*
         version: link:../schema
       better-sqlite3:
@@ -64,7 +64,7 @@ importers:
         specifier: ^4.0.3
         version: 4.0.3
     devDependencies:
-      '@orient/fixtures':
+      '@kenwise/fixtures':
         specifier: workspace:*
         version: link:../fixtures
       '@types/better-sqlite3':
@@ -79,23 +79,23 @@ importers:
 
   packages/daemon:
     dependencies:
+      '@kenwise/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kenwise/extractors':
+        specifier: workspace:*
+        version: link:../extractors
+      '@kenwise/schema':
+        specifier: workspace:*
+        version: link:../schema
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(zod@3.25.76)
-      '@orient/core':
-        specifier: workspace:*
-        version: link:../core
-      '@orient/extractors':
-        specifier: workspace:*
-        version: link:../extractors
-      '@orient/schema':
-        specifier: workspace:*
-        version: link:../schema
       zod:
         specifier: ^3.24.1
         version: 3.25.76
     devDependencies:
-      '@orient/fixtures':
+      '@kenwise/fixtures':
         specifier: workspace:*
         version: link:../fixtures
       '@types/node':
@@ -110,11 +110,11 @@ importers:
 
   packages/extractors:
     dependencies:
-      '@orient/schema':
+      '@kenwise/schema':
         specifier: workspace:*
         version: link:../schema
     devDependencies:
-      '@orient/fixtures':
+      '@kenwise/fixtures':
         specifier: workspace:*
         version: link:../fixtures
       rimraf:
@@ -126,7 +126,7 @@ importers:
 
   packages/fixtures:
     dependencies:
-      '@orient/schema':
+      '@kenwise/schema':
         specifier: workspace:*
         version: link:../schema
     devDependencies:

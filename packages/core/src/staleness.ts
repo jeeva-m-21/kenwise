@@ -1,4 +1,4 @@
-import type { Anchor, CardLevel, StalenessState } from '@orient/schema';
+import type { Anchor, CardLevel, StalenessState } from '@kenwise/schema';
 
 export interface StalenessEvaluationInput {
   cardLevel: CardLevel;

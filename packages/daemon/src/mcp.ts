@@ -18,8 +18,8 @@ import {
   computeCardFreshness,
   summarizeRepoMap,
   type OrientDatabase
-} from '@orient/core';
-import { ReportSchema, type Report, type AuthoredData, type Card } from '@orient/schema';
+} from '@kenwise/core';
+import { ReportSchema, type Report, type AuthoredData, type Card } from '@kenwise/schema';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -49,13 +49,13 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
   const mutex = new PathMutex();
 
   const server = new McpServer({
-    name: 'orient',
+    name: 'kenwise',
     version: '0.1.0'
   });
 
   /**
-   * Cards can be written by another Orient process (each agent session runs its
-   * own `orient mcp`), so reload them from .project/cards before answering, and
+   * Cards can be written by another Kenwise process (each agent session runs its
+   * own `kenwise mcp`), so reload them from the data folder before answering, and
    * recompute freshness against the files as they are now.
    */
   const liveCards = async (): Promise<Card[]> => {

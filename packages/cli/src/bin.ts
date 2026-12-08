@@ -2,15 +2,13 @@
 import { Command } from 'commander';
 import { getRepoStatus, loadLiveCards, runDoctor, runCiCheck } from './commands.js';
 import { applyAgentConfigs, removeAgentConfigs, detectAgents, type SupportedAgent } from './adapters.js';
-import { createOrientMcpServer } from '@orient/daemon';
-import { openDatabase, initDatabase, getRepoDatabasePath, rebuildDatabaseCache } from '@orient/core';
+import { createOrientMcpServer } from '@kenwise/daemon';
+import { openDatabase, initDatabase, getRepoDatabasePath, rebuildDatabaseCache, getUserConfigDir, migrateLegacyDataDir } from '@kenwise/core';
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
+const CONFIG_DIR = getUserConfigDir();
 
-const CONFIG_DIR = path.join(os.homedir(), '.config', 'orient');
-
-/** Opens this repository's own card cache, restored from .project/cards. */
+/** Opens this repository's own card cache, restored from the cards on disk. */
 async function openRepoDatabase(repoRoot: string) {
   const dbPath = getRepoDatabasePath(CONFIG_DIR, repoRoot);
   fs.mkdirSync(path.dirname(dbPath), { recursive: true, mode: 0o700 });
@@ -22,8 +20,8 @@ async function openRepoDatabase(repoRoot: string) {
 
 const program = new Command();
 program
-  .name('orient')
-  .description('Your coding agent describes each folder as it works; Orient keeps those notes honest')
+  .name('kenwise')
+  .description('Know the code your AI wrote: your coding agent describes each folder as it works; Kenwise keeps those notes honest')
   .version('0.1.0');
 
 program
@@ -41,10 +39,10 @@ program
 
 program
   .command('doctor')
-  .description('Check that Orient can run in this repository')
+  .description('Check that Kenwise can run in this repository')
   .action(async () => {
     const report = await runDoctor({ repoRoot: process.cwd() });
-    console.log(report.ok ? '✓ Orient Doctor: All checks passed' : '⚠ Orient Doctor: Warnings found');
+    console.log(report.ok ? '✓ All checks passed' : '⚠ Some checks failed or need attention');
     for (const c of report.checks) {
       const icon = c.status === 'pass' ? '✓' : c.status === 'warn' ? '⚠' : '✗';
       console.log(`  ${icon} [${c.name}]: ${c.message}`);
@@ -70,7 +68,7 @@ program
   .option('--max-outdated <threshold>', 'Maximum allowed ratio of outdated cards (e.g. 10%)', '15%')
   .option('--disallow-unreported <paths>', 'Comma-separated list of paths that must have fresh cards')
   .option('--format <format>', 'Output format: tap, junit, or json', 'tap')
-  .option('--export', 'Also write .project/map.md and .project/context.json')
+  .option('--export', 'Also write map.md and context.json into .kenwise/')
   .action(async (cmdOptions) => {
     const orientDb = await openRepoDatabase(process.cwd());
 
@@ -109,7 +107,7 @@ program
       return;
     }
 
-    console.log('✓ Orient Agent MCP Configuration Initialized');
+    console.log('✓ Kenwise is connected');
     console.log(`  Configured agents: ${result.configuredAgents.join(', ')}`);
     console.log(`  Manifest recorded: ${result.manifestPath}`);
     if (result.diffs.length > 0) {
@@ -131,6 +129,19 @@ program
     } else {
       console.error(`✗ ${result.message}`);
       process.exit(1);
+    }
+  });
+
+program
+  .command('migrate')
+  .description('Move notes from .project/ (Orient, the old name) to .kenwise/')
+  .action(() => {
+    const result = migrateLegacyDataDir(process.cwd());
+    if (result.migrated) {
+      console.log(`✓ Moved ${result.from} to ${result.to}`);
+      console.log('  Commit the move with git so everyone gets it.');
+    } else {
+      console.log('Nothing to migrate: there is no .project/cards here, or .kenwise/ already exists.');
     }
   });
 

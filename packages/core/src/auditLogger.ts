@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
+import { getUserConfigDir } from './dataDir.js';
 
 export interface AuditLogEntry {
   timestamp: string;
@@ -54,8 +54,7 @@ export class AuditLogger {
     if (customPath) {
       this.logFilePath = customPath;
     } else {
-      const homeDir = os.homedir();
-      this.logFilePath = path.join(homeDir, '.config', 'orient', 'audit.log');
+      this.logFilePath = path.join(getUserConfigDir(), 'audit.log');
     }
   }
 

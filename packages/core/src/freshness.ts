@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import crypto from 'node:crypto';
-import type { Card } from '@orient/schema';
+import type { Card } from '@kenwise/schema';
 import { classifyNoisePath } from './scanner.js';
+import { isDataPath } from './dataDir.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -20,7 +21,7 @@ export async function fingerprintPath(repoRoot: string, cardPath: string): Promi
   const pathspec = cardPath === '' ? '.' : cardPath;
   const listed = await git(repoRoot, ['ls-files', '--cached', '--others', '--exclude-standard', '--', pathspec]);
   const files = [...new Set(listed.split('\n').map((f) => f.trim()))]
-    .filter((f) => f !== '' && !f.startsWith('.project/') && !classifyNoisePath(f))
+    .filter((f) => f !== '' && !isDataPath(f) && !classifyNoisePath(f))
     .sort();
   const hash = crypto.createHash('sha256');
   if (files.length > 0) {
@@ -91,7 +92,7 @@ export async function computeCardFreshness(repoRoot: string, cards: Card[]): Pro
         const isChanged = changed
           .split('\n')
           .concat(untracked.split('\n'))
-          .some((f) => f.trim() !== '' && !f.startsWith('.project/'));
+          .some((f) => f.trim() !== '' && !isDataPath(f.trim()));
         return { ...card, state: isChanged ? 'Outdated' : 'Fresh' };
       } catch {
         return { ...card, state: 'Unknown' };
