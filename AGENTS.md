@@ -5,7 +5,7 @@
 > intended design; many items there are marked done but were never wired into the running product.
 > When they disagree with this file, trust this file and the code.
 >
-> Last updated: 2026-12-08 · Branch: `feat/real-repo-map` (local, not pushed) · Repo is **public**.
+> Last updated: 2026-12-08 · Branch: `feat/real-repo-map` (pushed) · Repo is **public**.
 
 ---
 
@@ -134,7 +134,7 @@ Rules that keep things working:
 
 | Item | Owner | Status |
 |---|---|---|
-| Landing page `site/` (index.html, styles.css, favicon.svg; static, no build, no external assets) | done | Verified at 1280px and 375px (no horizontal overflow), light theme via `prefers-color-scheme`. Claims checked against §2: only Claude Code marked verified. Preview: `python3 -m http.server 8765 --directory site`. **Live: https://orient-smoky.vercel.app** (Vercel project `orient`, deployed from `site/` with `npx vercel@latest deploy --prod` run inside `site/`; no Git auto-deploy yet) |
+| Landing page `site/` (index.html, styles.css, favicon.svg, `assets/`: real app screenshots as WebP + `og.png` share image; static, no build, no external requests) | done | Plain-language copy (no MCP/daemon jargon outside the FAQ); dark SaaS design. Screenshots are of the **real app** on a seeded demo repo (re-capture after UI changes). Verified at 1440px and 375px (no horizontal overflow), no console errors. Only Claude Code marked "Ready", other agents "Beta". **Live: https://orient-smoky.vercel.app** (Vercel project `orient`; deploy with `npx vercel@latest deploy --prod` run inside `site/`; no Git auto-deploy yet) |
 | e2e rewrite | done | See §2 quality gates |
 
 Update this table and §2 when you finish something. Keep entries factual: what you verified, how.
