@@ -104,6 +104,9 @@ Rules that keep things working:
 - Shell gotcha: don't put a `pkill -f`/`pgrep -f` pattern and the command it matches in the same shell line: it kills its own shell (exit 144).
 - Security invariants: loopback only, bearer token on every `/api/*` and `/events` route, `validateSafePath` + `isBlacklistedPath` for any file read, assets resolved strictly inside `web/dist/assets`.
 - Repo is **public**: never commit secrets; commit/push only when the user asks.
+- Vercel: `vercel link` writes `site/.env.local` (an OIDC token). It is gitignored and `.vercelignore`d; delete it, a static site does not need it.
+- Pushing from this machine: the shell's `GH_TOKEN`/`GITHUB_TOKEN` is a fine-grained token without write access here. Push with
+  `env -u GH_TOKEN -u GITHUB_TOKEN git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push`.
 
 ---
 
@@ -131,7 +134,7 @@ Rules that keep things working:
 
 | Item | Owner | Status |
 |---|---|---|
-| Landing page `site/` (index.html, styles.css, favicon.svg; static, no build, no external assets) | done | Verified at 1280px and 375px (no horizontal overflow), light theme via `prefers-color-scheme`. Claims checked against §2: only Claude Code marked verified. Preview: `python3 -m http.server 8765 --directory site`. Not yet deployed anywhere |
+| Landing page `site/` (index.html, styles.css, favicon.svg; static, no build, no external assets) | done | Verified at 1280px and 375px (no horizontal overflow), light theme via `prefers-color-scheme`. Claims checked against §2: only Claude Code marked verified. Preview: `python3 -m http.server 8765 --directory site`. **Live: https://orient-smoky.vercel.app** (Vercel project `orient`, deployed from `site/` with `npx vercel@latest deploy --prod` run inside `site/`; no Git auto-deploy yet) |
 | e2e rewrite | done | See §2 quality gates |
 
 Update this table and §2 when you finish something. Keep entries factual: what you verified, how.
