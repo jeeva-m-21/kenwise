@@ -9,18 +9,20 @@
 >
 > **Renamed to Kenwise on 2026-12-08.** Done: brand (`brand/`), website (`site/`), README, new GitHub repo `jeeva-m-21/kenwise`, a `kenwise` bin alias next to `orient`. Not yet renamed: package names (`@orient/*`), the `.project/` folder, the MCP server key `orient` written by `init`, `~/.config/orient`, CLI help text.
 >
-> **Agent-only since 2026-12-08:** the web UI (`packages/web`) and the HTTP server (`daemon/src/lifecycle.ts`, Fastify, SSE) were removed at the user's request. Orient is now the `orient` CLI plus the MCP server. The UI is in git history (commit `36791bf` and earlier) if it is ever wanted back.
+> **Agent-only since 2026-12-08:** the web UI (`packages/web`) and the HTTP server (`daemon/src/lifecycle.ts`, Fastify, SSE) were removed at the user's request. Kenwise is the CLI (`kenwise`, alias `orient`) plus the MCP server. The UI is in git history (commit `36791bf` and earlier) if it is ever wanted back.
+>
+> New session? Read `HANDOFF.md` for the latest session's state and open items, then this file.
 
 ---
 
-## 1. What Orient is (one paragraph)
+## 1. What Kenwise is (one paragraph)
 
 A local tool for developers whose code was largely written by AI agents. The coding agent connects
-over MCP (`orient mcp`, stdio) and writes **cards** (short notes on what a folder or file is for and why
+over MCP (`kenwise mcp`, stdio) and writes **cards** (short notes on what a folder or file is for and why
 it exists) with the `report` tool. Cards are stored as JSON in `<repo>/.project/cards/`. On every read,
-Orient checks each card against the files on disk: **Fresh**, **Outdated** (code changed since), or
-**Unknown**; folders with no card are **undescribed**. Orient never invents descriptions. Humans
-use `orient status` in the terminal. There is no UI and no network server.
+Kenwise checks each card against the files on disk: **Fresh**, **Outdated** (code changed since), or
+**Unknown**; folders with no card are **undescribed**. Kenwise never invents descriptions. Humans
+use `kenwise status` in the terminal. There is no UI and no network server.
 
 ---
 
@@ -44,6 +46,9 @@ Legend: ✅ works end-to-end and verified in a real repo · 🟡 partial · 🔴
 | Per-repo cache DB | ✅ | `~/.config/orient/repos/<name>-<hash>/orient.db`; durable store is `.project/cards/*.json` |
 | MCP `get_overview`, `find_for_task`, `get_conventions`, `get_impact` | 🟡 | Work against stored cards; `get_impact` needs import edges, which nothing computes yet |
 
+| `kenwise` command | ✅ | Bin alias next to `orient` in `packages/cli/package.json`; `cd packages/cli && npm link` puts it on PATH (verified) |
+| Describing the repo root | 🔴 | `report` rejects `path: ""` (schema `min(1)`), so `status` always prints "the repository itself is not described". Decide on `"."` or `""` for the root and test it |
+
 ### Card content (`derived` fields)
 | Field | Status |
 |---|---|
@@ -63,12 +68,14 @@ Legend: ✅ works end-to-end and verified in a real repo · 🟡 partial · 🔴
 
 ## 3. Prioritized next work (highest ROI first)
 
-1. **Publish to npm** as one package (bundle cli+daemon+core+schema), so `.mcp.json` can say `npx <pkg> mcp` instead of an absolute path. Consider `node:sqlite` instead of `better-sqlite3` (native build). Add a LICENSE first.
-2. **Performance**: every MCP read re-fingerprints the cards' files (the root card hashes the whole repo). Cache fingerprints by file mtime/size.
-3. **Wire extractors into derived data** (`packages/extractors`): `keyFiles`, `dependsOn/usedBy`, `surface.exports/routes`.
-4. Use `core/src/search.ts` (BM25) in `find_for_task` instead of word matching.
-5. Verify `orient init` for Cursor / Windsurf / Copilot / Aider against their real config locations.
-6. Deferred by the user (2026-12-08): learning features ("start here" reading path, "since you last looked").
+0. **Finish the rename** (internals still say Orient): package names `@orient/*` → `@kenwise/*`, CLI help text/program name, the MCP server key `orient` written by `init` (keep reading old configs), `.project/` → `.kenwise/` with a migration that moves existing cards, `~/.config/orient` → `~/.config/kenwise`, card ids `orient:<path>`. TDD each step; old repos must keep working.
+1. **Let agents describe the repo root** (see the 🔴 row above).
+2. **Publish to npm** as one package (bundle cli+daemon+core+schema), so `.mcp.json` can say `npx <pkg> mcp` instead of an absolute path. Consider `node:sqlite` instead of `better-sqlite3` (native build). Add a LICENSE first.
+3. **Performance**: every MCP read re-fingerprints the cards' files (the root card hashes the whole repo). Cache fingerprints by file mtime/size.
+4. **Wire extractors into derived data** (`packages/extractors`): `keyFiles`, `dependsOn/usedBy`, `surface.exports/routes`.
+5. Use `core/src/search.ts` (BM25) in `find_for_task` instead of word matching.
+6. Verify `kenwise init` for Cursor / Windsurf / Copilot / Aider against their real config locations.
+7. Deferred by the user (2026-12-08): learning features ("start here" reading path, "since you last looked").
 
 ---
 
@@ -99,8 +106,9 @@ Rules that keep things working:
 - Security invariants: no network listener; `report` only accepts paths that exist in the repo; any new file read must go through `validateSafePath` + `isBlacklistedPath`.
 - Repo is **public**: never commit secrets; commit/push only when the user asks.
 - Vercel: `vercel link` writes `site/.env.local` (an OIDC token). It is gitignored and `.vercelignore`d; delete it, a static site does not need it.
-- Pushing from this machine: the shell's `GH_TOKEN`/`GITHUB_TOKEN` is a fine-grained token without write access here. Push with
-  `env -u GH_TOKEN -u GITHUB_TOKEN git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push`.
+- Pushing from this machine: the shell's fine-grained token (`GH_TOKEN` = `GITHUB_TOKEN` = `GITHUB_PERSONAL_ACCESS_TOKEN`) can push and create repos but **cannot** change repo settings (rename, topics: 403). Push with
+  `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push`.
+- Remotes: `origin` = `jeeva-m-21/kenwise` (use this). `orient-old` = the old repo, which the user will delete: never push there.
 
 ---
 
@@ -117,18 +125,22 @@ Rules that keep things working:
 | `packages/core/src/concurrency.ts` | `applyCardUpdate` (OCC + per-path mutex) |
 | `packages/core/src/repoSummary.ts` | `summarizeRepoMap`, `formatRepoSummary` (used by `get_map` and `orient status`) |
 | `packages/daemon/src/mcp.ts` | MCP server + tools; live freshness on reads; `report` handler |
-| `packages/cli/src/bin.ts` | `orient status|doctor|mcp|ci|init|remove` |
+| `packages/cli/src/bin.ts` | `kenwise`/`orient` status|doctor|mcp|ci|init|remove |
 | `packages/cli/src/commands.ts` | `getRepoStatus`, `loadLiveCards`, `runDoctor`, `runCiCheck` |
-| `packages/cli/src/adapters.ts` | Agent config writers (`orient init`) |
+| `packages/cli/src/adapters.ts` | Agent config writers (`kenwise init`) |
+| `site/` | Website (static, no build). Rules in `site/DESIGN.md` |
+| `brand/` | Icon set, favicons, wordmark, social card. Rules in `brand/README.md` |
 
 ---
 
 ## 6. In-flight work
 
-| Item | Owner | Status |
-|---|---|---|
-| Landing page `site/` | done | **Card catalog** design (chosen through the impeccable skill; contract in `.impeccable/surfaces/site-index-html.md`, product facts in `PRODUCT.md`, visual system in `site/DESIGN.md`). Static, no build, no external requests; self-hosted fonts (`site/fonts`, OFL). Hero has a working "Copy setup" button and a live demo that stamps a note OUT OF DATE. Screenshots are the **real app** in light theme on a seeded demo repo (re-capture after UI changes). Verified at 1440, 1200 and 390px (no overflow, no console errors); the impeccable detector's remaining hits are intentional (display numerals, glyph prefixes). **Live: https://orient-smoky.vercel.app** (deploy: `npx vercel@latest deploy --prod` inside `site/`) |
-| Agent-only conversion | done (local commit) | UI + HTTP server removed; `get_map`, live freshness, `orient status` added; README rewritten |
-| Landing page out of sync | ⚠ open | `site/` still shows UI screenshots and `orient open`. It needs reworking for the agent-only product (show `orient status` output / an agent session instead) |
+| Item | Status |
+|---|---|
+| Kenwise brand (`brand/`) | done: folder + k + green status dot; colour, inverse, mono, 16px variant, favicons, wordmark, social card |
+| Website (`site/`) | done: Langfuse-inspired rebuild (Geist + Geist Mono + Archivo, Lucide sprite, real demo-repo output, interactive out-of-date demo). Verified at 1440 and mobile widths: no console errors, no overflow. **Live: https://orient-smoky.vercel.app** (deploy: `npx vercel@latest deploy --prod --yes` inside `site/`, then delete `site/.env.local` if it appears). ⚠ The live deployment still links to `github.com/jeeva-m-21/orient`; `main` links to `/kenwise`. Redeploy before the old repo is deleted. `kenwise.vercel.app` belongs to an unrelated quiz app named Kenwise, so the URL stays `orient-smoky` unless the user gets a domain |
+| README | done: Kenwise branding, real `status` output, install via `npm link` |
+| Repo move | done: everything pushed to `jeeva-m-21/kenwise` `main`. Topics couldn't be set (token 403); the user can set them in the GitHub UI |
+| Rename internals | open: §3 item 0 |
 
 Update this table and §2 when you finish something. Keep entries factual: what you verified, how.
