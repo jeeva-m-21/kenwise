@@ -3,19 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {
-  getStatus,
+  getRepoStatus,
   runDoctor,
   exportProjectCards,
   runCiCheck
 } from '../commands.js';
-import { startDaemon, type DaemonInstance } from '@orient/daemon';
+import { execSync } from 'node:child_process';
 import { openDatabase, initDatabase, upsertCardRecord, type OrientDatabase } from '@orient/core';
 import { nextjsGoldenCard } from '@orient/fixtures';
 
 describe('CLI Commands & Diagnostics (SPRINT-4.5)', () => {
   let tempConfigDir: string;
   let tempRepo: string;
-  let daemon: DaemonInstance | null = null;
   let orientDb: OrientDatabase;
 
   beforeEach(() => {
@@ -33,10 +32,6 @@ describe('CLI Commands & Diagnostics (SPRINT-4.5)', () => {
   });
 
   afterEach(async () => {
-    if (daemon) {
-      await daemon.stop();
-      daemon = null;
-    }
     if (orientDb && orientDb.raw.open) {
       orientDb.raw.close();
     }
@@ -44,43 +39,34 @@ describe('CLI Commands & Diagnostics (SPRINT-4.5)', () => {
     fs.rmSync(tempRepo, { recursive: true, force: true });
   });
 
-  it('reports daemon running status when daemon is active', async () => {
-    // When daemon is not running
-    const stoppedStatus = await getStatus(tempConfigDir);
-    expect(stoppedStatus.running).toBe(false);
+  it('runs doctor diagnostics for node, git, the repository, and agent setup', async () => {
+    execSync('git init -q -b main', { cwd: tempRepo });
+    const report = await runDoctor({ repoRoot: tempRepo });
+    expect(report.ok).toBe(true);
+    const byName = new Map(report.checks.map((c) => [c.name, c]));
+    expect(byName.get('node_version')?.status).toBe('pass');
+    expect(byName.get('git_repo')?.status).toBe('pass');
+    expect(byName.get('agent_config')?.status).toBe('warn');
 
-    // Start daemon
-    daemon = await startDaemon({
-      port: 4495,
-      host: '127.0.0.1',
-      configDir: tempConfigDir,
-      repoRoot: tempRepo
-    });
-
-    const runningStatus = await getStatus(tempConfigDir);
-    expect(runningStatus.running).toBe(true);
-    expect(runningStatus.port).toBe(daemon.port);
-    expect(runningStatus.pid).toBe(process.pid);
+    fs.writeFileSync(path.join(tempRepo, '.mcp.json'), JSON.stringify({ mcpServers: { orient: {} } }));
+    const configured = await runDoctor({ repoRoot: tempRepo });
+    expect(configured.checks.find((c) => c.name === 'agent_config')?.status).toBe('pass');
   });
 
-  it('runs doctor diagnostics validating node, git, port, and security boundaries', async () => {
-    daemon = await startDaemon({
-      port: 4496,
-      host: '127.0.0.1',
-      configDir: tempConfigDir,
-      repoRoot: tempRepo
-    });
+  it('fails doctor outside a git repository', async () => {
+    const report = await runDoctor({ repoRoot: tempRepo });
+    expect(report.checks.find((c) => c.name === 'git_repo')?.status).toBe('fail');
+    expect(report.ok).toBe(false);
+  });
 
-    const report = await runDoctor({
-      configDir: tempConfigDir,
-      repoRoot: tempRepo
-    });
-
-    expect(report.ok).toBe(true);
-    const checks = report.checks.map((c) => c.name);
-    expect(checks).toContain('node_version');
-    expect(checks).toContain('daemon_status');
-    expect(checks).toContain('loopback_bind');
+  it('prints a plain-text map of the repository for `orient status`', async () => {
+    execSync('git init -q -b main', { cwd: tempRepo });
+    fs.mkdirSync(path.join(tempRepo, 'src', 'billing'), { recursive: true });
+    fs.writeFileSync(path.join(tempRepo, 'src', 'billing', 'pay.ts'), 'export {};');
+    const { text, summary } = await getRepoStatus(orientDb, tempRepo);
+    expect(summary.counts.undescribed).toBeGreaterThan(0);
+    expect(text).toContain('billing/');
+    expect(text).toContain('not described');
   });
 
   it('exports cards to AGENTS.md markdown and structured JSON formats', () => {
@@ -96,19 +82,34 @@ describe('CLI Commands & Diagnostics (SPRINT-4.5)', () => {
   });
 
   describe('Headless CI/CD Runner (SPRINT-5.4)', () => {
+    it('judges cards by live freshness when given cards checked against the files', () => {
+      const result = runCiCheck(orientDb, {
+        maxOutdated: '10%',
+        format: 'json',
+        cards: [{ ...nextjsGoldenCard, path: '', level: 'repo', state: 'Outdated' }]
+      });
+      expect(result.passed).toBe(false);
+      expect(result.outdatedCards).toBe(1);
+    });
+
     it('passes when card freshness is within threshold and critical paths are mapped', () => {
+      fs.writeFileSync(path.join(tempRepo, 'AGENTS.md'), '# my own notes');
       const result = runCiCheck(orientDb, {
         maxOutdated: '10%',
         repoRoot: tempRepo,
+        exportSnapshots: true,
         format: 'tap'
       });
+      expect(fs.readFileSync(path.join(tempRepo, 'AGENTS.md'), 'utf8')).toBe('# my own notes');
+      fs.rmSync(path.join(tempRepo, 'AGENTS.md'));
 
       expect(result.passed).toBe(true);
       expect(result.outdatedPercentage).toBe(0);
       expect(result.reportOutput).toContain('ok 1');
 
-      // Verifies auto-export snapshots
-      expect(fs.existsSync(path.join(tempRepo, 'AGENTS.md'))).toBe(true);
+      // Exports go under .project/ and never overwrite the repository's own AGENTS.md
+      expect(fs.existsSync(path.join(tempRepo, 'AGENTS.md'))).toBe(false);
+      expect(fs.existsSync(path.join(tempRepo, '.project', 'map.md'))).toBe(true);
       expect(fs.existsSync(path.join(tempRepo, '.project', 'context.json'))).toBe(true);
     });
 

@@ -1,18 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
-import http from 'node:http';
-import { execSync } from 'node:child_process';
-import { readDaemonLockfile, cleanupZombieLockfile } from '@orient/daemon';
-import { listCardRecords, type OrientDatabase } from '@orient/core';
-
-export interface DaemonStatusResult {
-  running: boolean;
-  pid?: number;
-  port?: number;
-  token?: string;
-  healthy?: boolean;
-}
+import { execFileSync } from 'node:child_process';
+import {
+  listCardRecords,
+  rebuildDatabaseCache,
+  computeCardFreshness,
+  scanGitRepository,
+  summarizeRepoMap,
+  formatRepoSummary,
+  type OrientDatabase,
+  type RepoSummary
+} from '@orient/core';
+import type { Card } from '@orient/schema';
 
 export interface DoctorCheck {
   name: string;
@@ -25,151 +24,86 @@ export interface DoctorReport {
   checks: DoctorCheck[];
 }
 
-export async function getStatus(customConfigDir?: string): Promise<DaemonStatusResult> {
-  const configDir = customConfigDir || path.join(os.homedir(), '.config', 'orient');
-  cleanupZombieLockfile(configDir);
-
-  const lockfile = readDaemonLockfile(configDir);
-  if (!lockfile) {
-    return { running: false };
-  }
-
-  // Probe PID
-  try {
-    process.kill(lockfile.pid, 0);
-  } catch {
-    return { running: false };
-  }
-
-  // Probe HTTP health endpoint with Bearer token
-  return new Promise((resolve) => {
-    const req = http.request(
-      {
-        hostname: '127.0.0.1',
-        port: lockfile.port,
-        path: '/api/health',
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${lockfile.token}`,
-          Host: `127.0.0.1:${lockfile.port}`
-        },
-        timeout: 1000,
-        agent: false
-      },
-      (res) => {
-        if (res.statusCode === 200) {
-          resolve({
-            running: true,
-            pid: lockfile.pid,
-            port: lockfile.port,
-            token: lockfile.token,
-            healthy: true
-          });
-        } else {
-          resolve({ running: false });
-        }
-      }
-    );
-
-    req.on('error', () => {
-      resolve({ running: false });
-    });
-    req.on('timeout', () => {
-      req.destroy();
-      resolve({ running: false });
-    });
-    req.end();
-  });
+/** Reloads cards from .project/cards and checks each against the files as they are now. */
+export async function loadLiveCards(orientDb: OrientDatabase, repoRoot: string): Promise<Card[]> {
+  await rebuildDatabaseCache(orientDb, repoRoot);
+  return computeCardFreshness(repoRoot, listCardRecords(orientDb));
 }
 
-export async function stopDaemon(customConfigDir?: string): Promise<boolean> {
-  const configDir = customConfigDir || path.join(os.homedir(), '.config', 'orient');
-  const lockfile = readDaemonLockfile(configDir);
-  if (!lockfile) return false;
+/** What `orient status` prints: every folder, its status and purpose, and what needs a look. */
+export async function getRepoStatus(
+  orientDb: OrientDatabase,
+  repoRoot: string,
+  options: { depth?: number } = {}
+): Promise<{ summary: RepoSummary; text: string }> {
+  const [scan, cards] = await Promise.all([scanGitRepository(repoRoot), loadLiveCards(orientDb, repoRoot)]);
+  const summary = summarizeRepoMap(path.basename(path.resolve(repoRoot)), scan.files.keys(), cards, {
+    maxDepth: options.depth
+  });
+  return { summary, text: formatRepoSummary(summary) };
+}
 
+const AGENT_CONFIG_FILES = [
+  '.mcp.json',
+  '.cursor/mcp.json',
+  '.windsurf/mcp.json',
+  '.vscode/mcp.json',
+  '.codeium/windsurf/mcp_config.json'
+];
+
+export async function runDoctor(options: { repoRoot?: string } = {}): Promise<DoctorReport> {
+  const repoRoot = options.repoRoot || process.cwd();
+  const checks: DoctorCheck[] = [];
+
+  const nodeMajor = parseInt(process.versions.node.split('.')[0] || '0', 10);
+  checks.push(
+    nodeMajor >= 18
+      ? { name: 'node_version', status: 'pass', message: `Node.js v${process.versions.node} supported` }
+      : { name: 'node_version', status: 'fail', message: `Node.js v${process.versions.node} is below required v18+` }
+  );
+
+  let gitOk = false;
   try {
-    process.kill(lockfile.pid, 'SIGTERM');
+    const gitVer = execFileSync('git', ['--version'], { encoding: 'utf8' }).trim();
+    checks.push({ name: 'git_installed', status: 'pass', message: `${gitVer} detected` });
+    gitOk = true;
   } catch {
-    // Already exited
+    checks.push({ name: 'git_installed', status: 'fail', message: 'Git is not found in PATH' });
   }
 
-  const lockPath = path.join(configDir, 'daemon.json');
-  if (fs.existsSync(lockPath)) {
+  if (gitOk) {
     try {
-      fs.unlinkSync(lockPath);
+      execFileSync('git', ['rev-parse', '--git-dir'], { cwd: repoRoot, stdio: 'pipe' });
+      checks.push({ name: 'git_repo', status: 'pass', message: `${repoRoot} is a git repository` });
     } catch {
-      // Ignore
+      checks.push({
+        name: 'git_repo',
+        status: 'fail',
+        message: `${repoRoot} is not a git repository (Orient maps git repositories; run it from the repo root)`
+      });
     }
   }
 
-  return true;
-}
-
-export async function runDoctor(options: {
-  configDir?: string;
-  repoRoot?: string;
-}): Promise<DoctorReport> {
-  const configDir = options.configDir || path.join(os.homedir(), '.config', 'orient');
-  const checks: DoctorCheck[] = [];
-
-  // 1. Node version check
-  const nodeMajor = parseInt(process.versions.node.split('.')[0] || '0', 10);
-  if (nodeMajor >= 18) {
-    checks.push({
-      name: 'node_version',
-      status: 'pass',
-      message: `Node.js v${process.versions.node} supported`
-    });
-  } else {
-    checks.push({
-      name: 'node_version',
-      status: 'fail',
-      message: `Node.js v${process.versions.node} is below required v18+`
-    });
-  }
-
-  // 2. Git check
-  try {
-    const gitVer = execSync('git --version', { encoding: 'utf8' }).trim();
-    checks.push({
-      name: 'git_installed',
-      status: 'pass',
-      message: `${gitVer} detected`
-    });
-  } catch {
-    checks.push({
-      name: 'git_installed',
-      status: 'fail',
-      message: 'Git is not found in PATH'
-    });
-  }
-
-  // 3. Daemon status check
-  const daemonStatus = await getStatus(configDir);
-  if (daemonStatus.running) {
-    checks.push({
-      name: 'daemon_status',
-      status: 'pass',
-      message: `Daemon running on port ${daemonStatus.port} (PID ${daemonStatus.pid})`
-    });
-  } else {
-    checks.push({
-      name: 'daemon_status',
-      status: 'warn',
-      message: 'Daemon is stopped (run `orient open` to start)'
-    });
-  }
-
-  // 4. Loopback security bind check
-  checks.push({
-    name: 'loopback_bind',
-    status: 'pass',
-    message: 'Daemon strictly binds to 127.0.0.1'
+  const configured = AGENT_CONFIG_FILES.filter((rel) => {
+    const file = path.join(repoRoot, rel);
+    if (!fs.existsSync(file)) return false;
+    try {
+      return /"orient"\s*:/.test(fs.readFileSync(file, 'utf8'));
+    } catch {
+      return false;
+    }
   });
+  checks.push(
+    configured.length > 0
+      ? { name: 'agent_config', status: 'pass', message: `Orient is configured for agents in ${configured.join(', ')}` }
+      : {
+          name: 'agent_config',
+          status: 'warn',
+          message: 'No agent is connected to Orient here yet (run `orient init --agent claude`)'
+        }
+  );
 
-  const ok = !checks.some((c) => c.status === 'fail');
-
-  return { ok, checks };
+  return { ok: !checks.some((c) => c.status === 'fail'), checks };
 }
 
 export function exportProjectCards(orientDb: OrientDatabase, format: 'agents-md' | 'json'): string {
@@ -231,6 +165,8 @@ export interface CiOptions {
   format?: 'tap' | 'junit' | 'json';
   exportSnapshots?: boolean;
   repoRoot?: string;
+  /** Cards with live freshness (see loadLiveCards). Defaults to the cached cards. */
+  cards?: Card[];
 }
 
 export interface CiResult {
@@ -246,7 +182,7 @@ export interface CiResult {
 }
 
 export function runCiCheck(orientDb: OrientDatabase, options: CiOptions = {}): CiResult {
-  const cards = listCardRecords(orientDb);
+  const cards = options.cards ?? listCardRecords(orientDb);
   const totalCards = cards.length;
   const freshCards = cards.filter((c) => c.state === 'Fresh').length;
   const driftedCards = cards.filter((c) => c.state === 'Drifted').length;
@@ -286,15 +222,11 @@ export function runCiCheck(orientDb: OrientDatabase, options: CiOptions = {}): C
 
   const passed = thresholdPassed && disallowedViolations.length === 0;
 
-  // Auto-export snapshots
-  if (options.exportSnapshots !== false && options.repoRoot) {
-    const agentsMdPath = path.join(options.repoRoot, 'AGENTS.md');
-    fs.writeFileSync(agentsMdPath, exportProjectCards(orientDb, 'agents-md'), 'utf8');
-
+  // Snapshots go under .project/ so they never overwrite the repository's own files.
+  if (options.exportSnapshots === true && options.repoRoot) {
     const projectDir = path.join(options.repoRoot, '.project');
-    if (!fs.existsSync(projectDir)) {
-      fs.mkdirSync(projectDir, { recursive: true });
-    }
+    fs.mkdirSync(projectDir, { recursive: true });
+    fs.writeFileSync(path.join(projectDir, 'map.md'), exportProjectCards(orientDb, 'agents-md'), 'utf8');
     const contextJsonPath = path.join(projectDir, 'context.json');
     fs.writeFileSync(contextJsonPath, exportProjectCards(orientDb, 'json'), 'utf8');
   }

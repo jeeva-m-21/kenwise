@@ -17,12 +17,10 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@fastify/cors": "^10.0.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@orient/core": "workspace:*",
     "@orient/extractors": "workspace:*",
     "@orient/schema": "workspace:*",
-    "fastify": "^5.12.7",
     "zod": "^3.24.1"
   },
   "devDependencies": {

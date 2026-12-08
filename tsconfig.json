@@ -6,7 +6,6 @@
     { "path": "./packages/core" },
     { "path": "./packages/extractors" },
     { "path": "./packages/daemon" },
-    { "path": "./packages/cli" },
-    { "path": "./packages/web" }
+    { "path": "./packages/cli" }
   ]
 }

@@ -14,17 +14,18 @@ import {
   saveCardToDisk,
   PathMutex,
   AuditLogger,
+  rebuildDatabaseCache,
+  computeCardFreshness,
+  summarizeRepoMap,
   type OrientDatabase
 } from '@orient/core';
 import { ReportSchema, type Report, type AuthoredData, type Card } from '@orient/schema';
-import type { EventBus } from './eventBus.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
 export interface McpServerOptions {
   orientDb: OrientDatabase;
   repoRoot: string;
-  eventBus?: EventBus;
   auditLogger?: AuditLogger;
 }
 
@@ -44,12 +45,56 @@ export interface OrientMcpServerInstance {
 }
 
 export function createOrientMcpServer(options: McpServerOptions): OrientMcpServerInstance {
-  const { orientDb, repoRoot, eventBus, auditLogger = new AuditLogger() } = options;
+  const { orientDb, repoRoot, auditLogger = new AuditLogger() } = options;
   const mutex = new PathMutex();
 
   const server = new McpServer({
     name: 'orient',
     version: '0.1.0'
+  });
+
+  /**
+   * Cards can be written by another Orient process (each agent session runs its
+   * own `orient mcp`), so reload them from .project/cards before answering, and
+   * recompute freshness against the files as they are now.
+   */
+  const liveCards = async (): Promise<Card[]> => {
+    await rebuildDatabaseCache(orientDb, repoRoot);
+    return computeCardFreshness(repoRoot, listCardRecords(orientDb));
+  };
+  const liveCard = async (cardPath: string): Promise<Card | null> => {
+    await rebuildDatabaseCache(orientDb, repoRoot);
+    const card = getCardRecordByPath(orientDb, cardPath);
+    if (!card) return null;
+    const [fresh] = await computeCardFreshness(repoRoot, [card]);
+    return fresh ?? card;
+  };
+  const listRepoFiles = async (): Promise<string[]> => {
+    try {
+      return [...(await scanGitRepository(repoRoot)).files.keys()];
+    } catch {
+      return [];
+    }
+  };
+  const pathExists = (p: string): boolean => {
+    const full = path.resolve(repoRoot, p);
+    return (full === path.resolve(repoRoot) || full.startsWith(path.resolve(repoRoot) + path.sep)) && fs.existsSync(full);
+  };
+  const notDescribed = (p: string, kind: 'folder' | 'file'): McpToolResponse => ({
+    content: [
+      {
+        type: 'text' as const,
+        text: JSON.stringify(
+          {
+            path: p,
+            status: 'undescribed',
+            hint: `No one has described this ${kind} yet. Read its code; after you change it, call report with what it is for and why it exists.`
+          },
+          null,
+          2
+        )
+      }
+    ]
   });
 
   const toolHandlers = new Map<
@@ -59,7 +104,7 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
 
   // 1. Tool: get_overview
   const getOverviewHandler = async (): Promise<McpToolResponse> => {
-    const rootCard = getCardRecordByPath(orientDb, '') || getCardRecordByPath(orientDb, '.');
+    const rootCard = (await liveCard('')) || (await liveCard('.'));
     if (!rootCard) {
       return {
         content: [
@@ -100,10 +145,11 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
 
   // 2. Tool: get_folder
   const getFolderHandler = async (args: Record<string, unknown>): Promise<McpToolResponse> => {
-    const folderPath = String(args.path || '').replace(/\\/g, '/');
-    const card = getCardRecordByPath(orientDb, folderPath);
+    const folderPath = String(args.path || '').replace(/\\/g, '/').replace(/^\.?\/+/, '').replace(/\/+$/, '');
+    const card = await liveCard(folderPath);
 
     if (!card) {
+      if (pathExists(folderPath)) return notDescribed(folderPath, 'folder');
       return {
         isError: true,
         content: [{ type: 'text' as const, text: JSON.stringify({ error: `Folder card not found for: ${folderPath}` }) }]
@@ -141,10 +187,11 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
 
   // 3. Tool: get_file
   const getFileHandler = async (args: Record<string, unknown>): Promise<McpToolResponse> => {
-    const filePath = String(args.path || '').replace(/\\/g, '/');
-    const card = getCardRecordByPath(orientDb, filePath);
+    const filePath = String(args.path || '').replace(/\\/g, '/').replace(/^\.?\/+/, '');
+    const card = await liveCard(filePath);
 
     if (!card) {
+      if (pathExists(filePath)) return notDescribed(filePath, 'file');
       return {
         isError: true,
         content: [{ type: 'text' as const, text: JSON.stringify({ error: `File card not found for: ${filePath}` }) }]
@@ -297,6 +344,27 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
   );
   toolHandlers.set('get_impact', getImpactHandler);
 
+  // Tool: get_map (the whole repository at a glance, replaces the web UI)
+  const getMapHandler = async (args: Record<string, unknown>): Promise<McpToolResponse> => {
+    const depth = Number(args.depth);
+    const [files, cards] = await Promise.all([listRepoFiles(), liveCards()]);
+    const summary = summarizeRepoMap(path.basename(path.resolve(repoRoot)), files, cards, {
+      maxDepth: Number.isFinite(depth) && depth > 0 ? Math.min(depth, 6) : 3
+    });
+    return { content: [{ type: 'text' as const, text: JSON.stringify(summary, null, 2) }] };
+  };
+
+  server.tool(
+    'get_map',
+    'Map of the repository: every folder with its status (fresh, outdated, empty, undescribed) and one-line purpose, ' +
+      'plus the folders that need attention. Call this first when you start work in an unfamiliar repository.',
+    { depth: z.number().int().min(1).max(6).optional().describe('Folder levels to include (default 3)') },
+    async (args) => {
+      return getMapHandler(args as Record<string, unknown>);
+    }
+  );
+  toolHandlers.set('get_map', getMapHandler);
+
   // 7. Tool: report
   const reportHandler = async (args: Record<string, unknown>): Promise<McpToolResponse> => {
     const parsedReport = ReportSchema.parse(args.report as Report);
@@ -332,15 +400,6 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
         agent: parsedReport.agent,
         projectPath: repoRoot,
         details: { rejectedReasons: outcome.result.rejectedItems }
-      });
-
-      eventBus?.emitEvent({
-        type: 'report.received',
-        payload: {
-          agent: parsedReport.agent.name,
-          accepted: false,
-          rejectedReasons: outcome.result.rejectedItems.map((r) => r.reason)
-        }
       });
 
       return {
@@ -412,16 +471,6 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
       };
       upsertCardRecord(orientDb, anchored);
       saveCardToDisk(repoRoot, anchored);
-
-      eventBus?.emitEvent({
-        type: 'card.updated',
-        payload: {
-          cardId: itemPath,
-          status: anchored.state,
-          source: 'agent-reported',
-          version: anchored.version
-        }
-      });
     }
 
     auditLogger.log({
@@ -430,14 +479,6 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
       agent: parsedReport.agent,
       projectPath: repoRoot,
       details: { acceptedItems: outcome.result.acceptedItems }
-    });
-
-    eventBus?.emitEvent({
-      type: 'report.received',
-      payload: {
-        agent: parsedReport.agent.name,
-        accepted: true
-      }
     });
 
     return {

@@ -5,18 +5,20 @@
 > intended design; many items there are marked done but were never wired into the running product.
 > When they disagree with this file, trust this file and the code.
 >
-> Last updated: 2026-12-08 · Branch: `feat/real-repo-map` (pushed) · Repo is **public**.
+> Last updated: 2026-12-08 · Branch: `feat/real-repo-map` (latest commits local, not pushed) · Repo is **public**.
+>
+> **Agent-only since 2026-12-08:** the web UI (`packages/web`) and the HTTP server (`daemon/src/lifecycle.ts`, Fastify, SSE) were removed at the user's request. Orient is now the `orient` CLI plus the MCP server. The UI is in git history (commit `36791bf` and earlier) if it is ever wanted back.
 
 ---
 
 ## 1. What Orient is (one paragraph)
 
-A local tool for developers whose code was largely written by AI agents. `orient open` starts a
-daemon on `127.0.0.1` that serves a web UI mapping the repository (folders, files) with **cards**:
-short descriptions of what a folder or file is for and why it exists. Cards are **written by the coding
-agent** through an MCP server (`orient mcp`, tool `report`), stored as JSON in `<repo>/.project/cards/`,
-and marked **Fresh** or **Outdated** automatically when the code under them changes. Orient never
-invents descriptions; folders nobody described are shown as "not described".
+A local tool for developers whose code was largely written by AI agents. The coding agent connects
+over MCP (`orient mcp`, stdio) and writes **cards** (short notes on what a folder or file is for and why
+it exists) with the `report` tool. Cards are stored as JSON in `<repo>/.project/cards/`. On every read,
+Orient checks each card against the files on disk: **Fresh**, **Outdated** (code changed since), or
+**Unknown**; folders with no card are **undescribed**. Orient never invents descriptions. Humans
+use `orient status` in the terminal. There is no UI and no network server.
 
 ---
 
@@ -27,53 +29,44 @@ Legend: ✅ works end-to-end and verified in a real repo · 🟡 partial · 🔴
 ### Core loop
 | Area | Status | Notes |
 |---|---|---|
-| `orient open` → real repo tree in UI | ✅ | `/api/tree` via `git ls-files`; noise (deps/build/lockfiles) collapsed; `.project/` hidden |
-| Session auth for the UI | ✅ | Token injected as `<meta name="orient-token">` into served `index.html`; Host/Origin guards |
-| Agent `report` creates/updates cards | ✅ | Creates skeleton card if missing; applies verified items, rejects hallucinated paths |
-| Fresh / Outdated detection | ✅ | Content fingerprint of files under the path at report time (`meta.anchor.tree`), see `core/src/freshness.ts` |
-| Cards written by another process show up | ✅ | Daemon reloads `.project/cards` on each API call; UI polls every 10 s + on focus |
-| Per-repo cache DB | ✅ | `~/.config/orient/repos/<name>-<hash>/orient.db`; durable store is `.project/cards/*.json` |
 | `orient init --agent claude` | ✅ | Writes `.mcp.json` with absolute `node` + CLI path. Other agents (cursor, windsurf, copilot, aider): 🟡 config written, not verified with the real tools |
-| `orient remove` | 🟡 | Unit-tested manifest restore; not re-verified after the `.mcp.json` change |
-| MCP read tools (`get_overview`, `get_folder`, `get_file`, `get_conventions`, `find_for_task`, `get_impact`) | 🟡 | Work against stored cards; `get_impact`/`find_for_task` quality unverified on real repos |
-
-### Web UI (`packages/web`)
-| Screen | Status | Notes |
-|---|---|---|
-| Explorer (tree + card) | ✅ | Real data; "not described" panel with suggested agent prompt; code preview via `/api/code` |
-| Overview | ✅ | Real coverage %, outdated findings, top-level folders, languages, setup guide when empty |
-| Inbox | 🟡 | Computed from real cards (outdated, empty, undescribed). "Mark reviewed" is session-only (not persisted) |
-| Activity | 🟡 | Derived from cards grouped by agent (last task summary). No live session/step tracking |
-| Focus mode, ⌘K palette, theme | ✅ | Palette lists real folders; task search not wired (BM25 exists in core, no API) |
-| Container/topology diagram | 🔴 | `components/diagrams/ContainerDiagram.tsx` still has hardcoded nodes; removed from Overview |
-| Open in editor | 🟡 | `vscode://file/<abs path>`; VS Code only |
+| Agent `report` creates/updates cards | ✅ | Creates skeleton card if missing; applies verified items, rejects paths that don't exist |
+| Fresh / Outdated detection | ✅ | Content fingerprint of files under the path at report time (`meta.anchor.tree`), recomputed on **every** MCP read and in `status`/`ci` (`core/src/freshness.ts`) |
+| Cards written by another session show up | ✅ | Each read reloads `.project/cards` (each agent session runs its own `orient mcp`) |
+| `get_map` MCP tool | ✅ | Every folder with status fresh/outdated/empty/undescribed + purpose + needsAttention (`core/src/repoSummary.ts`) |
+| `get_folder` / `get_file` | ✅ | Live status; an existing path with no card returns `status: "undescribed"` + hint (not an error); a non-existent path is an error |
+| `orient status` | ✅ | Plain-text folder map with statuses (`--json`, `--depth`) |
+| `orient doctor` | ✅ | node, git, is-a-git-repo (fail), agent configured (warn) |
+| `orient ci` | ✅ | Uses live freshness. `--export` writes `.project/map.md` + `.project/context.json`. It used to **overwrite the repo's AGENTS.md**: fixed, with a regression test |
+| `orient remove` | ✅ | Verified 2026-12-08: restores/deletes `.mcp.json` exactly |
+| Per-repo cache DB | ✅ | `~/.config/orient/repos/<name>-<hash>/orient.db`; durable store is `.project/cards/*.json` |
+| MCP `get_overview`, `find_for_task`, `get_conventions`, `get_impact` | 🟡 | Work against stored cards; `get_impact` needs import edges, which nothing computes yet |
 
 ### Card content (`derived` fields)
 | Field | Status |
 |---|---|
 | `fileCount`, `languages`, test-file detection | ✅ computed when the card is created (not refreshed after) |
-| `loc`, `dependsOn`, `usedBy`, `surface` (routes/exports/env/ports), `keyFiles`, TODO count | 🔴 never computed. Extractors exist in `packages/extractors` (TS/Python AST, import graph) but are **not wired**; UI hides empty slots |
+| `loc`, `dependsOn`, `usedBy`, `surface` (routes/exports/env/ports), `keyFiles`, TODO count | 🔴 never computed. Extractors exist in `packages/extractors` (TS/Python AST, import graph) but are **not wired** |
 
 ### Quality gates
 | Gate | Status |
 |---|---|
-| `corepack pnpm build` / `test` (219 unit tests) / `lint` | ✅ all green |
-| Playwright e2e (`packages/web/e2e/orient.spec.ts`) | ✅ 8 journeys against a **real daemon** on a throwaway git repo (`e2e/serve-fixture.mjs`: one Fresh card, one Outdated, one undescribed folder). Run: build packages + web, then `cd packages/web && corepack pnpm exec playwright test` |
-| Security | ✅ asset-route path traversal fixed (was an unauthenticated arbitrary file read) with regression test in `daemon/src/__tests__/repoApi.test.ts` |
+| `corepack pnpm build` / `test` (158 unit tests) / `lint` | ✅ all green |
+| Real MCP end-to-end | ✅ Verified 2026-12-08 with the MCP SDK client over stdio on a scratch clone: two separate sessions, report → read back in the other session → edit a file → `Outdated`; nonexistent path rejected; undescribed folder reported |
 
 ### Not started / aspirational (described in docs, not in product)
-⚪ Five-hash staleness engine in the live path (`core/src/staleness.ts` exists, unused) · ⚪ file watcher in daemon (`core/src/watcher.ts` unused) · ⚪ cold-start card generation (`core/src/generator.ts`, `bootstrap.ts` unused) · ⚪ npm publishing
+⚪ Five-hash staleness engine in the live path (`core/src/staleness.ts` exists, unused) · ⚪ file watcher (`core/src/watcher.ts` unused) · ⚪ cold-start card generation (`core/src/generator.ts`, `bootstrap.ts` unused) · ⚪ npm publishing
 
 ---
 
 ## 3. Prioritized next work (highest ROI first)
 
-1. **Wire extractors into derived data** (`packages/extractors`): compute `keyFiles`, `dependsOn/usedBy`, `surface.exports/routes` when a card is created or reported.
-2. **Performance**: the root card's fingerprint hashes the whole repo on every poll. Cache fingerprints by file mtime/size, or compute only on change (wire `watcher.ts`).
-3. **Persist "mark reviewed"** (e.g. `meta.reviewedAt` written via a new authenticated POST endpoint).
-4. **Task search API**: expose `core/src/search.ts` (`searchTask`) as `/api/search` and hook up the palette's `onTaskSearch`.
+1. **Publish to npm** as one package (bundle cli+daemon+core+schema), so `.mcp.json` can say `npx <pkg> mcp` instead of an absolute path. Consider `node:sqlite` instead of `better-sqlite3` (native build). Add a LICENSE first.
+2. **Performance**: every MCP read re-fingerprints the cards' files (the root card hashes the whole repo). Cache fingerprints by file mtime/size.
+3. **Wire extractors into derived data** (`packages/extractors`): `keyFiles`, `dependsOn/usedBy`, `surface.exports/routes`.
+4. Use `core/src/search.ts` (BM25) in `find_for_task` instead of word matching.
 5. Verify `orient init` for Cursor / Windsurf / Copilot / Aider against their real config locations.
-6. Publish to npm so `npx @orient/cli open` works; then simplify README quick start.
+6. Deferred by the user (2026-12-08): learning features ("start here" reading path, "since you last looked").
 
 ---
 
@@ -81,8 +74,7 @@ Legend: ✅ works end-to-end and verified in a real repo · 🟡 partial · 🔴
 
 ```bash
 corepack pnpm install          # pnpm is NOT on PATH here; always use `corepack pnpm`
-corepack pnpm build            # tsc -b for all packages (does NOT build the web bundle)
-(cd packages/web && corepack pnpm run build)   # vite build → packages/web/dist (served by daemon)
+corepack pnpm build            # tsc -b for all packages
 corepack pnpm test             # vitest, all packages (~10 s)
 corepack pnpm lint
 ```
@@ -90,7 +82,8 @@ corepack pnpm lint
 Run it on a real repo **without polluting it or your config**:
 ```bash
 S=$(mktemp -d); git clone -q /path/to/some/repo $S/repo; cd $S/repo
-HOME=$S/home node /path/to/orient/packages/cli/dist/bin.js open -p 4490   # UI at http://127.0.0.1:4490/
+HOME=$S/home node /path/to/orient/packages/cli/dist/bin.js init --agent claude
+HOME=$S/home node /path/to/orient/packages/cli/dist/bin.js status         # folder map with statuses
 HOME=$S/home node /path/to/orient/packages/cli/dist/bin.js mcp            # MCP stdio server (what agents run)
 ```
 `report` writes `.project/cards/` into the target repo, so use a scratch clone when testing.
@@ -98,11 +91,10 @@ HOME=$S/home node /path/to/orient/packages/cli/dist/bin.js mcp            # MCP 
 Rules that keep things working:
 - **TDD**: add/adjust a failing vitest test first (tests live in `packages/*/src/__tests__/`).
 - **No fake data in the product.** If data isn't computed, hide the UI slot or say "not described". Never ship placeholder numbers.
-- After changing `core`/`daemon`/`cli`, run `corepack pnpm build`: the CLI runs from `dist/`. Restart a running daemon; it doesn't hot-reload server code (web `dist/` is re-read per request).
+- After changing `core`/`daemon`/`cli`, run `corepack pnpm build`: the CLI runs from `dist/`, and packages import each other's `dist/` (tests of `daemon` use the built `core`).
 - `noUncheckedIndexedAccess` is on: index access returns `T | undefined`.
-- Tailwind 3 + CSS-var colours: opacity modifiers like `border-border/40` do **not** generate; default border colour is set to `var(--border)` in `tailwind.config.js`.
 - Shell gotcha: don't put a `pkill -f`/`pgrep -f` pattern and the command it matches in the same shell line: it kills its own shell (exit 144).
-- Security invariants: loopback only, bearer token on every `/api/*` and `/events` route, `validateSafePath` + `isBlacklistedPath` for any file read, assets resolved strictly inside `web/dist/assets`.
+- Security invariants: no network listener; `report` only accepts paths that exist in the repo; any new file read must go through `validateSafePath` + `isBlacklistedPath`.
 - Repo is **public**: never commit secrets; commit/push only when the user asks.
 - Vercel: `vercel link` writes `site/.env.local` (an OIDC token). It is gitignored and `.vercelignore`d; delete it, a static site does not need it.
 - Pushing from this machine: the shell's `GH_TOKEN`/`GITHUB_TOKEN` is a fine-grained token without write access here. Push with
@@ -121,12 +113,11 @@ Rules that keep things working:
 | `packages/core/src/db.ts` | SQLite cache (`better-sqlite3`), `rebuildDatabaseCache` |
 | `packages/core/src/validator.ts` | Report hard-gate (path existence, sanitization) |
 | `packages/core/src/concurrency.ts` | `applyCardUpdate` (OCC + per-path mutex) |
-| `packages/daemon/src/lifecycle.ts` | Fastify daemon: auth guards, `/api/tree`, `/api/cards`, `/api/card`, `/api/code`, `/events`, SPA |
-| `packages/daemon/src/mcp.ts` | MCP server + tools; `report` handler |
-| `packages/cli/src/bin.ts` | `orient open|mcp|init|remove|ci|status|stop|doctor` |
+| `packages/core/src/repoSummary.ts` | `summarizeRepoMap`, `formatRepoSummary` (used by `get_map` and `orient status`) |
+| `packages/daemon/src/mcp.ts` | MCP server + tools; live freshness on reads; `report` handler |
+| `packages/cli/src/bin.ts` | `orient status|doctor|mcp|ci|init|remove` |
+| `packages/cli/src/commands.ts` | `getRepoStatus`, `loadLiveCards`, `runDoctor`, `runCiCheck` |
 | `packages/cli/src/adapters.ts` | Agent config writers (`orient init`) |
-| `packages/web/src/App.tsx`, `api.ts` | UI state + typed API client |
-| `packages/web/src/components/**` | Shell, tree, card panel, screens |
 
 ---
 
@@ -135,6 +126,7 @@ Rules that keep things working:
 | Item | Owner | Status |
 |---|---|---|
 | Landing page `site/` | done | **Card catalog** design (chosen through the impeccable skill; contract in `.impeccable/surfaces/site-index-html.md`, product facts in `PRODUCT.md`, visual system in `site/DESIGN.md`). Static, no build, no external requests; self-hosted fonts (`site/fonts`, OFL). Hero has a working "Copy setup" button and a live demo that stamps a note OUT OF DATE. Screenshots are the **real app** in light theme on a seeded demo repo (re-capture after UI changes). Verified at 1440, 1200 and 390px (no overflow, no console errors); the impeccable detector's remaining hits are intentional (display numerals, glyph prefixes). **Live: https://orient-smoky.vercel.app** (deploy: `npx vercel@latest deploy --prod` inside `site/`) |
-| e2e rewrite | done | See §2 quality gates |
+| Agent-only conversion | done (local commit) | UI + HTTP server removed; `get_map`, live freshness, `orient status` added; README rewritten |
+| Landing page out of sync | ⚠ open | `site/` still shows UI screenshots and `orient open`. It needs reworking for the agent-only product (show `orient status` output / an agent session instead) |
 
 Update this table and §2 when you finish something. Keep entries factual: what you verified, how.

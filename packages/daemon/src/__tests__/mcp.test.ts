@@ -77,7 +77,9 @@ describe('Model Context Protocol (MCP) Tools (SPRINT-4.4)', () => {
     expect(result.isError).toBeFalsy();
     const content = JSON.parse(result.content[0]?.text || '{}');
     expect(content.path).toBe('app/api/auth');
-    expect(content.status).toBe('Fresh');
+    // Status is checked live: this fixture card's anchor commit is not in the
+    // (non-git) temp repo, so Orient cannot vouch for it.
+    expect(content.status).toBe('Unknown');
     expect(content.purpose).toContain('Authentication');
   });
 
@@ -193,5 +195,71 @@ describe('Model Context Protocol (MCP) Tools (SPRINT-4.4)', () => {
     expect(content.rejectedItems[0].path).toBe('ghost/folder');
     const lib = JSON.parse((await mcp.executeTool('get_folder', { path: 'lib' })).content[0]?.text || '{}');
     expect(lib.purpose).toBe('Shared helpers');
+  });
+
+  describe('agent-only map (no UI)', () => {
+    const report = (mcp: ReturnType<typeof createOrientMcpServer>, p: string, purpose: string) =>
+      mcp.executeTool('report', {
+        report: {
+          agent: { name: 'Claude Code' },
+          taskSummary: 'Described ' + p,
+          anchor: { commit: execSync('git rev-parse HEAD', { cwd: tempDir }).toString().trim() },
+          items: [{ path: p, kind: 'created', role: 'services', purpose, why: 'test' }]
+        }
+      });
+
+    beforeEach(() => {
+      execSync('git init -q -b main && git config user.email t@t && git config user.name t', { cwd: tempDir });
+      fs.mkdirSync(path.join(tempDir, 'src', 'billing'), { recursive: true });
+      fs.mkdirSync(path.join(tempDir, 'src', 'search'), { recursive: true });
+      fs.writeFileSync(path.join(tempDir, 'src', 'billing', 'checkout.ts'), 'export const a = 1;');
+      fs.writeFileSync(path.join(tempDir, 'src', 'search', 'index.ts'), 'export const b = 1;');
+      fs.writeFileSync(path.join(tempDir, '.gitignore'), 'orient.db*\n');
+      execSync('git add -A && git commit -qm init', { cwd: tempDir });
+    });
+
+    it('get_folder reports a card as Outdated once the code under it changes', async () => {
+      const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+      expect((await report(mcp, 'src/billing', 'Takes payments')).isError).toBeFalsy();
+
+      fs.writeFileSync(path.join(tempDir, 'src', 'billing', 'checkout.ts'), 'export const a = 2;');
+      const folder = JSON.parse((await mcp.executeTool('get_folder', { path: 'src/billing' })).content[0]?.text || '{}');
+      expect(folder.status).toBe('Outdated');
+    });
+
+    it('get_folder tells the agent when an existing folder is not described yet', async () => {
+      const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+      const result = await mcp.executeTool('get_folder', { path: 'src/search' });
+      expect(result.isError).toBeFalsy();
+      const body = JSON.parse(result.content[0]?.text || '{}');
+      expect(body.status).toBe('undescribed');
+      expect(body.hint).toMatch(/report/);
+    });
+
+    it('get_map lists folders with their status and what needs attention', async () => {
+      const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+      await report(mcp, 'src/billing', 'Takes payments');
+      fs.writeFileSync(path.join(tempDir, 'src', 'billing', 'checkout.ts'), 'export const a = 3;');
+
+      const map = JSON.parse((await mcp.executeTool('get_map', {})).content[0]?.text || '{}');
+      const byPath = new Map(map.folders.map((f: { path: string; status: string }) => [f.path, f.status]));
+      expect(byPath.get('src/billing')).toBe('outdated');
+      expect(byPath.get('src/search')).toBe('undescribed');
+      expect(map.needsAttention[0].path).toBe('src/billing');
+      expect(map.counts.outdated).toBe(1);
+    });
+
+    it('sees cards written by another orient process', async () => {
+      const writer = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+      await report(writer, 'src/search', 'Product search');
+
+      const otherDb = openDatabase(path.join(tempDir, 'other.db'));
+      initDatabase(otherDb.raw);
+      const reader = createOrientMcpServer({ orientDb: otherDb, repoRoot: tempDir });
+      const folder = JSON.parse((await reader.executeTool('get_folder', { path: 'src/search' })).content[0]?.text || '{}');
+      expect(folder.purpose).toBe('Product search');
+      expect(folder.status).toBe('Fresh');
+      otherDb.raw.close();
+    });
   });
 });

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
-import { getStatus, stopDaemon, runDoctor, runCiCheck } from './commands.js';
+import { getRepoStatus, loadLiveCards, runDoctor, runCiCheck } from './commands.js';
 import { applyAgentConfigs, removeAgentConfigs, detectAgents, type SupportedAgent } from './adapters.js';
-import { createOrientMcpServer, startDaemon } from '@orient/daemon';
+import { createOrientMcpServer } from '@orient/daemon';
 import { openDatabase, initDatabase, getRepoDatabasePath, rebuildDatabaseCache } from '@orient/core';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,75 +23,33 @@ async function openRepoDatabase(repoRoot: string) {
 const program = new Command();
 program
   .name('orient')
-  .description('Local-first verified project map for humans & agents')
+  .description('Your coding agent describes each folder as it works; Orient keeps those notes honest')
   .version('0.1.0');
 
 program
-  .command('open')
-  .alias('start')
-  .description('Start the Orient daemon and serve the web UI')
-  .option('-p, --port <port>', 'Port to bind', '4477')
-  .action(async (cmdOptions) => {
-    const port = parseInt(cmdOptions.port, 10) || 4477;
-    const daemon = await startDaemon({
-      port,
-      host: '127.0.0.1',
-      configDir: CONFIG_DIR,
-      repoRoot: process.cwd()
-    });
-    console.log(`✓ Orient is mapping ${process.cwd()}`);
-    console.log(`  Open http://127.0.0.1:${daemon.port}/ in your browser`);
-    console.log('  Press Ctrl+C to stop.');
-    
-    // Graceful shutdown listeners
-    process.on('SIGINT', async () => {
-      console.log('\nStopping Orient daemon...');
-      await daemon.stop();
-      process.exit(0);
-    });
-    process.on('SIGTERM', async () => {
-      await daemon.stop();
-      process.exit(0);
-    });
-
-    // Keep process running
-    await new Promise(() => {});
-  });
-
-program
   .command('status')
-  .description('Report daemon status and port')
-  .action(async () => {
-    const status = await getStatus();
-    if (status.running) {
-      console.log(`Orient daemon is running on http://127.0.0.1:${status.port} (PID: ${status.pid})`);
-    } else {
-      console.log('Orient daemon is stopped.');
-    }
-  });
-
-program
-  .command('stop')
-  .description('Stop running Orient daemon')
-  .action(async () => {
-    const stopped = await stopDaemon();
-    if (stopped) {
-      console.log('Orient daemon stopped.');
-    } else {
-      console.log('Orient daemon is not running.');
-    }
+  .description('Show every folder, whether its description is up to date, and what needs a look')
+  .option('-d, --depth <n>', 'Folder levels to show', '3')
+  .option('--json', 'Print JSON instead of text')
+  .action(async (cmdOptions) => {
+    const orientDb = await openRepoDatabase(process.cwd());
+    const { summary, text } = await getRepoStatus(orientDb, process.cwd(), {
+      depth: parseInt(cmdOptions.depth, 10) || 3
+    });
+    console.log(cmdOptions.json ? JSON.stringify(summary, null, 2) : text);
   });
 
 program
   .command('doctor')
-  .description('Run system and daemon diagnostics')
+  .description('Check that Orient can run in this repository')
   .action(async () => {
-    const report = await runDoctor({});
+    const report = await runDoctor({ repoRoot: process.cwd() });
     console.log(report.ok ? '✓ Orient Doctor: All checks passed' : '⚠ Orient Doctor: Warnings found');
     for (const c of report.checks) {
       const icon = c.status === 'pass' ? '✓' : c.status === 'warn' ? '⚠' : '✗';
       console.log(`  ${icon} [${c.name}]: ${c.message}`);
     }
+    if (!report.ok) process.exit(1);
   });
 
 program
@@ -112,6 +70,7 @@ program
   .option('--max-outdated <threshold>', 'Maximum allowed ratio of outdated cards (e.g. 10%)', '15%')
   .option('--disallow-unreported <paths>', 'Comma-separated list of paths that must have fresh cards')
   .option('--format <format>', 'Output format: tap, junit, or json', 'tap')
+  .option('--export', 'Also write .project/map.md and .project/context.json')
   .action(async (cmdOptions) => {
     const orientDb = await openRepoDatabase(process.cwd());
 
@@ -123,7 +82,8 @@ program
       maxOutdated: cmdOptions.maxOutdated,
       disallowUnreported: disallowList,
       format: cmdOptions.format,
-      exportSnapshots: true,
+      exportSnapshots: Boolean(cmdOptions.export),
+      cards: await loadLiveCards(orientDb, process.cwd()),
       repoRoot: process.cwd()
     });
 
