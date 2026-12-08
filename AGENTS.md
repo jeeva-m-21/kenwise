@@ -134,7 +134,7 @@ Rules that keep things working:
 
 | Item | Owner | Status |
 |---|---|---|
-| Landing page `site/` (index.html, styles.css, favicon.svg, `assets/`: real app screenshots as WebP + `og.png` share image; static, no build, no external requests) | done | Plain-language copy (no MCP/daemon jargon outside the FAQ); dark SaaS design. Screenshots are of the **real app** on a seeded demo repo (re-capture after UI changes). Verified at 1440px and 375px (no horizontal overflow), no console errors. Only Claude Code marked "Ready", other agents "Beta". **Live: https://orient-smoky.vercel.app** (Vercel project `orient`; deploy with `npx vercel@latest deploy --prod` run inside `site/`; no Git auto-deploy yet) |
+| Landing page `site/` | done | **Card catalog** design (chosen through the impeccable skill; contract in `.impeccable/surfaces/site-index-html.md`, product facts in `PRODUCT.md`, visual system in `site/DESIGN.md`). Static, no build, no external requests; self-hosted fonts (`site/fonts`, OFL). Hero has a working "Copy setup" button and a live demo that stamps a note OUT OF DATE. Screenshots are the **real app** in light theme on a seeded demo repo (re-capture after UI changes). Verified at 1440, 1200 and 390px (no overflow, no console errors); the impeccable detector's remaining hits are intentional (display numerals, glyph prefixes). **Live: https://orient-smoky.vercel.app** (deploy: `npx vercel@latest deploy --prod` inside `site/`) |
 | e2e rewrite | done | See §2 quality gates |
 
 Update this table and §2 when you finish something. Keep entries factual: what you verified, how.
