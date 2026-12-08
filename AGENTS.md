@@ -48,7 +48,7 @@ Legend: ✅ works end-to-end and verified in a real repo · 🟡 partial · 🔴
 
 | `kenwise` command | ✅ | Bin next to the `orient` alias in `packages/cli/package.json`; `cd packages/cli && npm link` puts it on PATH (verified) |
 | Old Orient repos | ✅ | `core/src/dataDir.ts`: a repo with `.project/cards` and no `.kenwise` keeps using `.project`; `kenwise migrate` renames `.project` → `.kenwise`; `remove` finds a manifest in either folder. Verified end to end 2026-12-08 on a copy of an Orient demo repo |
-| Describing the repo root | 🔴 | `report` rejects `path: ""` (schema `min(1)`), so `status` always prints "the repository itself is not described". Decide on `"."` or `""` for the root and test it |
+| Describing the repo root | ✅ | `report` accepts `""`, `"."` or `"./"` for the root (`normalizeReportPath` in `core/src/validator.ts`); stored once as `_root.json`. Verified with a real MCP client; `../x`, `.git`, `.env` still rejected |
 
 ### Card content (`derived` fields)
 | Field | Status |
@@ -59,7 +59,7 @@ Legend: ✅ works end-to-end and verified in a real repo · 🟡 partial · 🔴
 ### Quality gates
 | Gate | Status |
 |---|---|
-| `corepack pnpm build` / `test` (167 unit tests) / `lint` | ✅ all green |
+| `corepack pnpm build` / `test` (170 unit tests) / `lint` | ✅ all green |
 | Real MCP end-to-end | ✅ Verified 2026-12-08 with the MCP SDK client over stdio on a scratch clone: two separate sessions, report → read back in the other session → edit a file → `Outdated`; nonexistent path rejected; undescribed folder reported |
 
 ### Not started / aspirational (described in docs, not in product)
@@ -69,13 +69,12 @@ Legend: ✅ works end-to-end and verified in a real repo · 🟡 partial · 🔴
 
 ## 3. Prioritized next work (highest ROI first)
 
-1. **Let agents describe the repo root** (see the 🔴 row above).
-2. **Publish to npm** as one package (bundle cli+daemon+core+schema), so `.mcp.json` can say `npx <pkg> mcp` instead of an absolute path. Consider `node:sqlite` instead of `better-sqlite3` (native build). Add a LICENSE first.
-3. **Performance**: every MCP read re-fingerprints the cards' files (the root card hashes the whole repo). Cache fingerprints by file mtime/size.
-4. **Wire extractors into derived data** (`packages/extractors`): `keyFiles`, `dependsOn/usedBy`, `surface.exports/routes`.
-5. Use `core/src/search.ts` (BM25) in `find_for_task` instead of word matching.
-6. Verify `kenwise init` for Cursor / Windsurf / Copilot / Aider against their real config locations.
-7. Deferred by the user (2026-12-08): learning features ("start here" reading path, "since you last looked").
+1. **Publish to npm** as one package (bundle cli+daemon+core+schema), so `.mcp.json` can say `npx <pkg> mcp` instead of an absolute path. Consider `node:sqlite` instead of `better-sqlite3` (native build). Add a LICENSE first.
+2. **Performance**: every MCP read re-fingerprints the cards' files (the root card hashes the whole repo). Cache fingerprints by file mtime/size.
+3. **Wire extractors into derived data** (`packages/extractors`): `keyFiles`, `dependsOn/usedBy`, `surface.exports/routes`.
+4. Use `core/src/search.ts` (BM25) in `find_for_task` instead of word matching.
+5. Verify `kenwise init` for Cursor / Windsurf / Copilot / Aider against their real config locations.
+6. Deferred by the user (2026-12-08): learning features ("start here" reading path, "since you last looked").
 
 ---
 

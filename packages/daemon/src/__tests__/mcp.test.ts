@@ -249,6 +249,20 @@ describe('Model Context Protocol (MCP) Tools (SPRINT-4.4)', () => {
       expect(map.counts.outdated).toBe(1);
     });
 
+    it.each(['.', '', './'])('lets the agent describe the repository root with path %j', async (rootPath) => {
+      const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+      const result = await report(mcp, rootPath, 'Online store');
+      expect(result.isError).toBeFalsy();
+
+      const map = JSON.parse((await mcp.executeTool('get_map', {})).content[0]?.text || '{}');
+      expect(map.root.purpose).toBe('Online store');
+      expect(map.root.status).toBe('fresh');
+      const overview = JSON.parse((await mcp.executeTool('get_overview', {})).content[0]?.text || '{}');
+      expect(JSON.stringify(overview)).toContain('Online store');
+      // The root note is stored once, not once per spelling of the root path
+      expect(fs.readdirSync(path.join(tempDir, '.kenwise', 'cards')).filter((f) => f.endsWith('.json'))).toEqual(['_root.json']);
+    });
+
     it('sees cards written by another orient process', async () => {
       const writer = createOrientMcpServer({ orientDb, repoRoot: tempDir });
       await report(writer, 'src/search', 'Product search');

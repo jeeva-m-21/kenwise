@@ -39,13 +39,13 @@ Kenwise rejects made-up paths. On every read it checks each note against the fil
    - Old Orient repos keep working (`core/src/dataDir.ts`), and the new `kenwise migrate` moves `.project/` to `.kenwise/`.
    - Verified end to end with the MCP SDK client on a new repo and on a copy of an Orient repo: init, report, read, migrate, read again, remove.
 
-Gates: `corepack pnpm build`, `test` (30 files, 167 tests) and `lint` all pass.
+Gates: `corepack pnpm build`, `test` (30 files, 170 tests) and `lint` all pass.
 
 ## Open, in priority order
 
 1. **Redeploy the site.** The live deployment still links to `/orient` and says `.project/`, while `main` links to `/kenwise` and says `.kenwise/`. Do this before the old repo is deleted. Run `cd site && npx vercel@latest deploy --prod --yes`, then `rm -f .env.local`. Then check that `curl -s https://orient-smoky.vercel.app/ | grep -c jeeva-m-21/kenwise` prints 8. (The user interrupted the last redeploy, so ask before deploying.)
 2. ~~Finish the rename of the internals~~: done (see below).
-3. **The repo root can't be described.** `report` rejects `path: ""`, because the schema has `min(1)`.
+3. ~~The repo root can't be described~~: done. `report` accepts `""`, `"."` or `"./"`.
 4. **Publish to npm** as a single package, and add a `LICENSE` file (the README says MIT).
 5. **Things only the user can do:**
    - **Repo topics.** Setting them returns 403 because the token lacks the Administration permission. Suggested topics: mcp, model-context-protocol, ai-agents, claude-code, developer-tools, cli, typescript.

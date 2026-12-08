@@ -12,7 +12,8 @@ export const ChangeKindEnum = z.enum(['created', 'modified', 'removed', 'moved']
 export type ChangeKind = z.infer<typeof ChangeKindEnum>;
 
 export const ReportItemSchema = z.object({
-  path: z.string().min(1),
+  /** Repo-relative path. The repository root is "" ("." and "./" are accepted too). */
+  path: z.string(),
   kind: ChangeKindEnum,
   role: RoleEnum.optional(),
   purpose: z.string().max(140).optional(),

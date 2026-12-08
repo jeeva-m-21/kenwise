@@ -17,7 +17,9 @@ import {
   rebuildDatabaseCache,
   computeCardFreshness,
   summarizeRepoMap,
-  type OrientDatabase
+  type OrientDatabase,
+  normalizeReportPath,
+  isDataPath
 } from '@kenwise/core';
 import { ReportSchema, type Report, type AuthoredData, type Card } from '@kenwise/schema';
 import fs from 'node:fs';
@@ -379,7 +381,7 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
       const walkDir = (dir: string, base: string): void => {
         if (!fs.existsSync(dir)) return;
         for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-          if (e.name === 'node_modules' || e.name === '.git' || e.name === '.project') continue;
+          if (e.name === 'node_modules' || e.name === '.git' || isDataPath(e.name)) continue;
           const rel = path.join(base, e.name).replace(/\\/g, '/');
           if (e.isDirectory()) walkDir(path.join(dir, e.name), rel);
           else knownFiles.add(rel);
@@ -412,7 +414,7 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
     // skeleton card first, so an agent's first report is recorded, not dropped.
     for (const item of outcome.sanitizedReport.items) {
       if (item.kind === 'removed') continue;
-      const itemPath = item.path.replace(/\\/g, '/').replace(/^\.?\/+/, '').replace(/\/+$/, '');
+      const itemPath = normalizeReportPath(item.path);
       let existing = getCardRecordByPath(orientDb, itemPath);
       if (!existing) {
         const skeleton = createSkeletonCard({

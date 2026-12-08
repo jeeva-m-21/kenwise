@@ -49,7 +49,7 @@ export function validateAgentReport(
   const sanitizedItems: Report['items'] = [];
 
   for (const item of validatedReport.items) {
-    const normPath = item.path.replace(/\\/g, '/');
+    const normPath = normalizeReportPath(item.path);
 
     // 1. Blacklist check
     if (isBlacklistedPath(normPath)) {
@@ -61,7 +61,7 @@ export function validateAgentReport(
     }
 
     // 2. Safe path / traversal check
-    const safeResult = validateSafePath(context.repoRoot, normPath);
+    const safeResult = validateSafePath(context.repoRoot, normPath === '' ? '.' : normPath);
     if (!safeResult.safe) {
       rejectedItems.push({
         path: item.path,
@@ -82,7 +82,7 @@ export function validateAgentReport(
 
     // 4. Anti-Hallucination: File/folder existence in workspace
     if (item.kind !== 'removed') {
-      const existsAsFile = context.knownFiles.has(normPath);
+      const existsAsFile = normPath === '' ? context.knownFiles.size > 0 : context.knownFiles.has(normPath);
       let existsAsFolder = false;
       if (!existsAsFile) {
         const folderPrefix = normPath.endsWith('/') ? normPath : `${normPath}/`;
@@ -143,6 +143,7 @@ export function validateAgentReport(
 
     sanitizedItems.push({
       ...item,
+      path: normPath,
       purpose: sanitizedPurpose,
       why: sanitizedWhy,
       confidence: finalConfidence
@@ -166,4 +167,13 @@ export function validateAgentReport(
     },
     verifiedClaims
   };
+}/**
+ * Canonical repo-relative form of a path an agent reported: forward slashes, no
+ * leading "./" or "/", no trailing "/". The repository root ("", ".", "./") is "".
+ */
+export function normalizeReportPath(p: string): string {
+  const n = p.trim().replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/^\/+/, '').replace(/\/+$/, '');
+  return n === '.' ? '' : n;
 }
+
+

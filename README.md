@@ -121,7 +121,6 @@ After changing code, call report describing each folder you created or changed.
 ## Not done yet
 
 - Not published to npm (a single `npx` package is next).
-- An agent can't yet describe the repository root itself.
 - Notes don't include dependencies, routes or key files yet (extractors exist in `packages/extractors` but aren't connected).
 
 See [`AGENTS.md`](AGENTS.md) for the full status board and next work.
