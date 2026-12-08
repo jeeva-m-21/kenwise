@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orient: a local map of the code your AI agent wrote</title>
+  <meta name="description" content="Orient is a local tool that maps your repository with short folder descriptions written by your coding agent, and marks them Outdated when the code changes. No account, no cloud.">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-compass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-git" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="#top" aria-label="Orient, back to top">
+        <svg width="22" height="22" aria-hidden="true"><use href="#i-compass"/></svg>
+        Orient
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <ul>
+          <li class="opt"><a href="#how">How it works</a></li>
+          <li class="opt"><a href="#trust">Why trust it</a></li>
+          <li><a href="#start">Quick start</a></li>
+          <li><a href="https://github.com/jeeva-m-21/orient">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="wrap">
+        <p class="eyebrow">Early, runs from source · local-first</p>
+        <h1 id="hero-title">Know what every folder your agent wrote is for.</h1>
+        <p class="lede">
+          Orient maps your repository with short cards, written by your coding agent, that say what each folder
+          does and why it exists. When the code under a card changes, the card is marked Outdated.
+          It runs on your machine, with no account and no cloud.
+        </p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#start">Run it from source</a>
+          <a class="btn" href="https://github.com/jeeva-m-21/orient">View on GitHub</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="problem" aria-labelledby="problem-title">
+      <div class="wrap problem-grid">
+        <div>
+          <p class="section-label">The problem</p>
+          <h2 id="problem-title">Comprehension debt</h2>
+          <div class="prose">
+            <p>
+              A coding agent can build a working project in an afternoon. Then you own it: code you asked for but
+              did not write, and cannot explain. That gap between what is in the repo and what you understand
+              is <strong>comprehension debt</strong>.
+            </p>
+            <p>
+              Asking the agent to explain helps for a moment, but the answer lives in a chat that scrolls away,
+              and nothing tells you when the code has moved on from it.
+            </p>
+          </div>
+        </div>
+        <ul class="questions" aria-label="Questions comprehension debt leaves you unable to answer">
+          <li>What is this folder for?</li>
+          <li>Why does it exist?</li>
+          <li>Is that explanation still true?</li>
+          <li>Which parts has nobody explained?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <p class="section-label">How it works</p>
+        <h2 id="how-title">Three steps, and the agent does the writing</h2>
+        <ol class="steps">
+          <li>
+            <h3>Connect your agent</h3>
+            <code class="cmd">orient init --agent claude</code>
+            <p>Registers Orient's MCP server with your coding agent (for Claude Code, in <code>.mcp.json</code>).</p>
+          </li>
+          <li>
+            <h3>The agent reports</h3>
+            <code class="cmd">report → .project/cards/</code>
+            <p>
+              Ask the agent to describe your folders. It calls Orient's <code>report</code> tool, and each report
+              creates or updates a card stored as JSON in <code>.project/cards/</code>.
+            </p>
+          </li>
+          <li>
+            <h3>Open the map</h3>
+            <code class="cmd">orient open</code>
+            <p>Starts a daemon on <code>127.0.0.1</code> and serves the map in your browser: the folder tree on the left, the card on the right.</p>
+          </li>
+        </ol>
+
+        <div class="states" role="list" aria-label="Card states">
+          <div class="state" role="listitem">
+            <span class="badge badge-fresh">Fresh</span>
+            <p>The files under this folder have not changed since the agent described it.</p>
+          </div>
+          <div class="state" role="listitem">
+            <span class="badge badge-outdated">Outdated</span>
+            <p>Files under the folder changed after the card was written. It stays Outdated until an agent re-describes it.</p>
+          </div>
+          <div class="state" role="listitem">
+            <span class="badge badge-none">not described</span>
+            <p>No agent has described this folder yet. Orient shows the gap and suggests a prompt to fill it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="product" aria-labelledby="product-title">
+      <div class="wrap">
+        <div class="mock-intro">
+          <div>
+            <p class="section-label">The map</p>
+            <h2 id="product-title">A tree on the left, a card on the right</h2>
+          </div>
+          <p class="mock-note">
+            An HTML mock of the Explorer screen with an example repository, not a screenshot.
+            Select a folder in the tree to see its card.
+          </p>
+        </div>
+
+        <figure class="mock" aria-label="Mock of the Orient Explorer screen">
+          <div class="mock-bar">
+            <div class="repo">
+              <svg width="18" height="18" aria-hidden="true" style="color:var(--accent)"><use href="#i-compass"/></svg>
+              shop-api <span class="branch">main</span>
+            </div>
+            <span class="url">http://127.0.0.1:4477/</span>
+          </div>
+          <div class="mock-body">
+            <nav class="mock-tree" aria-label="Example repository tree">
+              <p class="tree-label">Explorer</p>
+              <ul>
+                <li>
+                  <span class="node static"><svg width="14" height="14" aria-hidden="true"><use href="#i-folder"/></svg><span class="name">src</span></span>
+                  <ul>
+                    <li><button type="button" class="node" data-panel="p-api" aria-controls="p-api"><svg width="14" height="14" aria-hidden="true"><use href="#i-folder"/></svg><span class="name">api</span><span class="count">24</span><span class="st st-fresh" aria-hidden="true"></span><span class="visually-hidden">, Fresh</span></button></li>
+                    <li><button type="button" class="node" data-panel="p-billing" aria-controls="p-billing" aria-current="true"><svg width="14" height="14" aria-hidden="true"><use href="#i-folder"/></svg><span class="name">billing</span><span class="count">11</span><span class="st st-outdated" aria-hidden="true"></span><span class="visually-hidden">, Outdated</span></button></li>
+                    <li><button type="button" class="node" data-panel="p-jobs" aria-controls="p-jobs"><svg width="14" height="14" aria-hidden="true"><use href="#i-folder"/></svg><span class="name">jobs</span><span class="count">6</span><span class="st st-none" aria-hidden="true"></span><span class="visually-hidden">, not described</span></button></li>
+                  </ul>
+                </li>
+                <li><button type="button" class="node" data-panel="p-scripts" aria-controls="p-scripts"><svg width="14" height="14" aria-hidden="true"><use href="#i-folder"/></svg><span class="name">scripts</span><span class="count">3</span><span class="st st-none" aria-hidden="true"></span><span class="visually-hidden">, not described</span></button></li>
+                <li><span class="node static"><svg width="14" height="14" aria-hidden="true"><use href="#i-file"/></svg><span class="name">package.json</span></span></li>
+                <li><span class="node static"><svg width="14" height="14" aria-hidden="true"><use href="#i-file"/></svg><span class="name">README.md</span></span></li>
+              </ul>
+              <div class="mock-legend" aria-hidden="true">
+                <span><span class="st st-fresh" style="width:8px;height:8px;border-radius:50%"></span>Fresh</span>
+                <span><span class="st st-outdated" style="width:8px;height:8px;border-radius:50%"></span>Outdated</span>
+                <span><span class="st st-none" style="width:8px;height:8px;border-radius:50%"></span>not described</span>
+              </div>
+            </nav>
+
+            <div class="mock-main">
+              <article class="panel" id="p-billing" aria-label="Card for src/billing">
+                <div class="panel-head">
+                  <div class="panel-title">
+                    <h3>src/billing</h3>
+                    <div class="meta">
+                      <span class="badge badge-outdated">Outdated</span>
+                      <span class="chip"><span class="dot" aria-hidden="true"></span>Claude Code</span>
+                    </div>
+                  </div>
+                  <p class="panel-purpose">Turns orders into invoices and talks to the payment provider.</p>
+                </div>
+                <p class="banner">
+                  <svg width="14" height="14" aria-hidden="true"><use href="#i-warn"/></svg>
+                  <span>Files under this path changed after this card was written. Ask your agent to re-describe it.</span>
+                </p>
+                <dl class="slots">
+                  <div><dt>Role</dt><dd><code>service</code></dd></div>
+                  <div><dt>Why it exists</dt><dd>Keeps payment-provider calls out of the HTTP handlers, so <code>src/api</code> never touches card data.</dd></div>
+                  <div><dt>Files</dt><dd>11 files · TypeScript</dd></div>
+                </dl>
+              </article>
+
+              <article class="panel" id="p-api" aria-label="Card for src/api">
+                <div class="panel-head">
+                  <div class="panel-title">
+                    <h3>src/api</h3>
+                    <div class="meta">
+                      <span class="badge badge-fresh">Fresh</span>
+                      <span class="chip"><span class="dot" aria-hidden="true"></span>Claude Code</span>
+                    </div>
+                  </div>
+                  <p class="panel-purpose">HTTP routes and request validation for the public API.</p>
+                </div>
+                <dl class="slots">
+                  <div><dt>Role</dt><dd><code>routes</code></dd></div>
+                  <div><dt>Why it exists</dt><dd>One place for every endpoint; handlers stay thin and call into <code>src/billing</code> for anything involving money.</dd></div>
+                  <div><dt>Files</dt><dd>24 files · TypeScript</dd></div>
+                </dl>
+              </article>
+
+              <article class="panel" id="p-jobs" aria-label="src/jobs is not described">
+                <div class="panel-head">
+                  <div class="panel-title">
+                    <h3>src/jobs</h3>
+                    <div class="meta"><span class="badge badge-none">not described</span></div>
+                  </div>
+                  <p class="sub">6 files · not described yet</p>
+                </div>
+                <div class="empty-body">
+                  <p>No agent has described this folder yet. Ask your coding agent (connected with <code>orient init</code>) to explain it with the Orient <code>report</code> tool, for example:</p>
+                  <pre>Describe src/jobs with the orient report tool: its purpose, its role, and why it exists.</pre>
+                </div>
+              </article>
+
+              <article class="panel" id="p-scripts" aria-label="scripts is not described">
+                <div class="panel-head">
+                  <div class="panel-title">
+                    <h3>scripts</h3>
+                    <div class="meta"><span class="badge badge-none">not described</span></div>
+                  </div>
+                  <p class="sub">3 files · not described yet</p>
+                </div>
+                <div class="empty-body">
+                  <p>No agent has described this folder yet. Ask your coding agent (connected with <code>orient init</code>) to explain it with the Orient <code>report</code> tool, for example:</p>
+                  <pre>Describe scripts with the orient report tool: its purpose, its role, and why it exists.</pre>
+                </div>
+              </article>
+            </div>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section id="trust" aria-labelledby="trust-title">
+      <div class="wrap">
+        <p class="section-label">Why trust it</p>
+        <h2 id="trust-title">Plain about what it knows and what it does not</h2>
+        <div class="trust">
+          <article>
+            <svg width="22" height="22" aria-hidden="true"><use href="#i-lock"/></svg>
+            <h3>Local-first</h3>
+            <p>The daemon binds to <code>127.0.0.1</code> only and uses a per-session token. No account, no cloud, nothing leaves your machine.</p>
+          </article>
+          <article>
+            <svg width="22" height="22" aria-hidden="true"><use href="#i-check"/></svg>
+            <h3>Never invents descriptions</h3>
+            <p>Every description comes from an agent's report. Folders nobody described are shown as <em>not described</em>, not filled with a guess.</p>
+          </article>
+          <article>
+            <svg width="22" height="22" aria-hidden="true"><use href="#i-git"/></svg>
+            <h3>Cards live in git</h3>
+            <p>Cards are JSON files in <code>.project/cards/</code>. Commit them with the code, review them in diffs, and share them with your team.</p>
+          </article>
+        </div>
+
+        <div class="agents">
+          <table>
+            <caption>Agent support for <code>orient init</code></caption>
+            <thead>
+              <tr><th scope="col">Agent</th><th scope="col">Config written</th><th scope="col">Status</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Claude Code</th><td><code>.mcp.json</code></td><td><span class="tag tag-ok">verified</span></td></tr>
+              <tr><th scope="row">Cursor</th><td><code>.cursor/mcp.json</code></td><td><span class="tag tag-exp">experimental</span> config written, not yet tested with the tool</td></tr>
+              <tr><th scope="row">Windsurf</th><td><code>.windsurf/mcp_config.json</code></td><td><span class="tag tag-exp">experimental</span> config written, not yet tested with the tool</td></tr>
+              <tr><th scope="row">GitHub Copilot</th><td><code>.github/copilot-instructions.md</code></td><td><span class="tag tag-exp">experimental</span> config written, not yet tested with the tool</td></tr>
+              <tr><th scope="row">Aider</th><td><code>.aider.conf.yml</code></td><td><span class="tag tag-exp">experimental</span> config written, not yet tested with the tool</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="start" aria-labelledby="start-title">
+      <div class="wrap">
+        <p class="section-label">Quick start</p>
+        <h2 id="start-title">Run it from source</h2>
+        <div class="prose">
+          <p>Orient is not published to npm yet, so you build it from the repository.</p>
+        </div>
+        <div class="qs">
+          <p class="req">Requires Node.js 18 or newer and Git.</p>
+
+          <div class="code-block">
+            <div class="code-head"><span>1. Build Orient</span><button type="button" class="copy" data-copy="qs-build" hidden>Copy</button></div>
+<pre id="qs-build"><code>git clone https://github.com/jeeva-m-21/orient &amp;&amp; cd orient
+corepack pnpm install &amp;&amp; corepack pnpm build &amp;&amp; (cd packages/web &amp;&amp; corepack pnpm run build)
+ORIENT=$PWD/packages/cli/dist/bin.js</code></pre>
+          </div>
+
+          <div class="code-block">
+            <div class="code-head"><span>2. Use it on your project</span><button type="button" class="copy" data-copy="qs-use" hidden>Copy</button></div>
+<pre id="qs-use"><code>cd /path/to/your/repo
+
+<span class="c"># Connect your coding agent: writes an MCP server entry (e.g. .mcp.json for Claude Code)</span>
+node $ORIENT init --agent claude
+
+<span class="c"># Open the map: prints http://127.0.0.1:4477/</span>
+node $ORIENT open</code></pre>
+          </div>
+
+          <p class="after">
+            Then ask your agent: <em>"Describe each top-level folder with the orient <code>report</code> tool."</em>
+            Commit <code>.project/cards/</code>: it is the durable store.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Orient · a local map of AI-written code. Early and in active development.</p>
+      <p><a href="https://github.com/jeeva-m-21/orient">github.com/jeeva-m-21/orient</a></p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      // Mock tree: show one card at a time.
+      var nodes = document.querySelectorAll('.mock-tree button.node');
+      var panels = document.querySelectorAll('.mock-main .panel');
+      function select(id) {
+        panels.forEach(function (p) { p.hidden = p.id !== id; });
+        nodes.forEach(function (n) {
+          if (n.dataset.panel === id) n.setAttribute('aria-current', 'true');
+          else n.removeAttribute('aria-current');
+        });
+      }
+      nodes.forEach(function (n) {
+        n.addEventListener('click', function () { select(n.dataset.panel); });
+      });
+      select('p-billing');
+
+      // Copy buttons (only shown when the Clipboard API is available).
+      if (navigator.clipboard && window.isSecureContext) {
+        document.querySelectorAll('.copy').forEach(function (b) {
+          b.hidden = false;
+          b.addEventListener('click', function () {
+            var text = document.getElementById(b.dataset.copy).innerText;
+            navigator.clipboard.writeText(text).then(function () {
+              b.textContent = 'Copied';
+              setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+            }, function () { b.textContent = 'Copy failed'; });
+          });
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

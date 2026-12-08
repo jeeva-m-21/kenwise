@@ -41,7 +41,7 @@ export function RepositoryTree({
 }: RepositoryTreeProps): React.JSX.Element {
   const [filterText, setFilterText] = useState('');
   const [filterMode, setFilterMode] = useState<'path' | 'all'>('path');
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set(['root', 'src']));
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set(['root']));
 
   const toggleExpand = (id: string): void => {
     setExpandedIds((prev) => {

@@ -11,14 +11,16 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'http://127.0.0.1:5173',
+    baseURL: 'http://127.0.0.1:5180',
     trace: 'on-first-retry',
     screenshot: 'on'
   },
   webServer: {
-    command: 'pnpm run preview --port 5173 --host 127.0.0.1',
-    url: 'http://127.0.0.1:5173',
-    reuseExistingServer: !process.env.CI,
+    // Real daemon + throwaway git repo with agent-written cards (see e2e/serve-fixture.mjs).
+    // Requires `pnpm build` (packages) and `vite build` (packages/web/dist) first.
+    command: 'node e2e/serve-fixture.mjs',
+    url: 'http://127.0.0.1:5180',
+    reuseExistingServer: false,
     timeout: 15000
   },
   projects: [
