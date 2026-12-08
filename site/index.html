@@ -3,275 +3,374 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Orient: understand the code your AI wrote</title>
-<meta name="description" content="Your AI assistant leaves a short note on every folder it works in. Orient shows those notes as a map of your project and flags any note that has gone out of date. Runs on your computer.">
-<meta name="theme-color" content="#5b3a20">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<title>Kenwise: know the code your AI wrote</title>
+<meta name="description" content="Your coding agent leaves a note on every folder it touches. Kenwise checks each note against the code, rejects paths that don't exist, and marks notes out of date when the code changes. Local MCP server and CLI.">
+<meta name="theme-color" content="#f7f6f2">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Orient: understand the code your AI wrote">
-<meta property="og:description" content="Your AI leaves a note on every folder. Orient shows them as a map and flags the ones that went out of date.">
-<meta property="og:url" content="https://orient-smoky.vercel.app/">
-<meta property="og:image" content="https://orient-smoky.vercel.app/assets/og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
+<meta property="og:title" content="Kenwise: know the code your AI wrote">
+<meta property="og:description" content="Your coding agent leaves a note on every folder it touches. Kenwise checks each note against the code and tells you when it's out of date.">
+<meta property="og:image" content="https://orient-smoky.vercel.app/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://orient-smoky.vercel.app/assets/og.png">
-<link rel="preload" href="fonts/Archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/CourierPrime-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css">
+<link rel="preload" href="/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><!-- Lucide icons, ISC licence (assets/LICENSE-lucide.txt). GitHub mark: Primer Octicons, MIT. --><symbol id="i-folder-check" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /><path d="m9 13 2 2 4-4" /></symbol><symbol id="i-folder-x" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /><path d="m9.5 10.5 5 5" /><path d="m14.5 10.5-5 5" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-file-pen-line" viewBox="0 0 24 24"><path d="M14.364 13.634a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506l4.013-4.009a1 1 0 0 0-3.004-3.004z" /><path d="M14.487 7.858A1 1 0 0 1 14 7V2" /><path d="M20 19.645V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l2.516 2.516" /><path d="M8 18h1" /></symbol><symbol id="i-terminal" viewBox="0 0 24 24"><path d="M12 19h8" /><path d="m4 17 6-6-6-6" /></symbol><symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5" /><path d="M15 8V2" /><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z" /><path d="M9 8V2" /></symbol><symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /><path d="m9 12 2 2 4-4" /></symbol><symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="m16 9-5.5 5.5L8 12" /></symbol><symbol id="i-circle-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" /></symbol><symbol id="i-circle-dashed" viewBox="0 0 24 24"><path d="M10.1 2.182a10 10 0 0 1 3.8 0" /><path d="M13.9 21.818a10 10 0 0 1-3.8 0" /><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7" /><path d="M2.182 13.9a10 10 0 0 1 0-3.8" /><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69" /><path d="M21.818 10.1a10 10 0 0 1 0 3.8" /><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69" /><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7" /></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></symbol><symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10" /><path d="M7 17 17 7" /></symbol><symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></symbol><symbol id="i-map" viewBox="0 0 24 24"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /><path d="M15 5.764v15" /><path d="M9 3.236v15" /></symbol><symbol id="i-scan-search" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><circle cx="12" cy="12" r="3" /><path d="m16 16-1.9-1.9" /></symbol><symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" /></symbol><symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M4.929 4.929 19.07 19.071" /></symbol><symbol id="i-hard-drive" viewBox="0 0 24 24"><path d="M10 16h.01" /><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /><path d="M21.946 12.013H2.054" /><path d="M6 16h.01" /></symbol><symbol id="i-list-checks" viewBox="0 0 24 24"><path d="M13 5h8" /><path d="M13 12h8" /><path d="M13 19h8" /><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /></symbol><symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 5v16" /><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /></symbol><symbol id="i-file-json" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M10 12a1 1 0 0 0-1 1v1a1 1 0 0 1-1 1 1 1 0 0 1 1 1v1a1 1 0 0 0 1 1" /><path d="M14 18a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1 1 1 0 0 1-1-1v-1a1 1 0 0 0-1-1" /></symbol><symbol id="i-git-branch" viewBox="0 0 24 24"><path d="M15 6a9 9 0 0 0-9 9V3" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /></symbol><symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><path d="M16 3.128a4 4 0 0 1 0 7.744" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><circle cx="9" cy="7" r="4" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></symbol><symbol id="i-workflow" viewBox="0 0 24 24"><rect width="8" height="8" x="3" y="3" rx="2" /><path d="M7 11v4a2 2 0 0 0 2 2h4" /><rect width="8" height="8" x="13" y="13" rx="2" /></symbol><symbol id="i-network" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1" /><rect x="2" y="16" width="6" height="6" rx="1" /><rect x="9" y="2" width="6" height="6" rx="1" /><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" /><path d="M12 12V8" /></symbol><symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></symbol><symbol id="i-github" viewBox="0 0 16 16"><path fill="currentColor" stroke="none" d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></symbol></svg>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="drawer drawer-top">
-  <nav class="drawer-inner" aria-label="Main">
-    <ul class="drawer-links">
-      <li><a href="#how">How it works</a></li>
-      <li class="hide-sm"><a href="#see">What you see</a></li>
-    </ul>
-    <a class="holder" href="#top" aria-label="Orient, back to top">
-      <img src="favicon.svg" alt="" width="20" height="20">
-      <span>Orient</span>
+<div class="announce">
+  <span><b>Orient is now Kenwise.</b> Same tool, new name.</span>
+  <a href="https://github.com/jeeva-m-21/kenwise">View the code <svg class="i"><use href="#i-arrow-right"/></svg></a>
+</div>
+
+<header class="top">
+  <div class="top-in">
+    <a class="logo" href="/" aria-label="Kenwise home">
+      <img src="/icon.svg" alt="" width="28" height="28">
+      <span>kenwise</span>
     </a>
-    <ul class="drawer-links drawer-links-end">
-      <li class="hide-sm"><a href="#faq">Questions</a></li>
-      <li><a href="#install">Install</a></li>
-      <li><a href="https://github.com/jeeva-m-21/orient" rel="noopener">GitHub</a></li>
-    </ul>
-  </nav>
+    <nav aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#honest">Why trust it</a>
+      <a href="#tools">Tools</a>
+      <a href="#install">Install</a>
+    </nav>
+    <div class="top-cta">
+      <a class="btn ghost" href="https://github.com/jeeva-m-21/kenwise"><svg class="i gh"><use href="#i-github"/></svg>GitHub <kbd>G</kbd></a>
+      <a class="btn solid" href="#install">Set it up <kbd>S</kbd></a>
+    </div>
+  </div>
 </header>
 
 <main id="main">
-
-<section class="hero" id="top" aria-labelledby="hero-title">
-  <div class="card hero-card">
-    <div class="card-head">
-      <span class="typed">~/your-project</span>
+  <!-- HERO -->
+  <section class="frame hero x">
+    <p class="chip"><span class="pulse" aria-hidden="true"></span>MCP server + CLI for coding agents · runs on your machine</p>
+    <h1>Know the code<br><mark>your AI wrote.</mark></h1>
+    <p class="lede">Your coding agent leaves a short note on every folder it touches: what it's for and why it exists. Kenwise checks every note against the code, rejects paths that don't exist, and marks a note <span class="tag out">out of date</span> the moment its code changes.</p>
+    <div class="hero-cta">
+      <button class="btn solid lg" id="copy-setup" type="button"><svg class="i"><use href="#i-copy"/></svg><span>Copy setup</span> <kbd>C</kbd></button>
+      <a class="btn ghost lg" href="https://github.com/jeeva-m-21/kenwise#readme"><svg class="i"><use href="#i-book-open"/></svg>Read the docs <kbd>D</kbd></a>
     </div>
-    <div class="ruled hero-body">
-      <h1 id="hero-title">Understand the code your&nbsp;AI&nbsp;wrote.</h1>
-      <p class="lede">Your AI assistant leaves a short note on every folder it works in: what the folder is for, and why it exists. Orient shows those notes as a map of your project, and flags any note that has gone out of date.</p>
-
-      <div class="cmd" role="group" aria-label="Install Orient">
-        <pre class="cmd-lines"><span class="p" aria-hidden="true">$</span> git clone https://github.com/jeeva-m-21/orient
-<span class="p" aria-hidden="true">$</span> cd orient &amp;&amp; corepack pnpm install
-<span class="p" aria-hidden="true">$</span> corepack pnpm build</pre>
-        <button class="btn btn-ink" type="button" data-copy aria-describedby="copy-hint">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg>
-          <span class="btn-label">Copy setup</span>
-        </button>
-      </div>
-      <p class="hint" id="copy-hint">Copies every step, including connecting your AI. It isn't on npm yet, so you build it once. <a href="#install">See all steps</a></p>
-      <p class="works">Free, and it runs on your computer. Works with <strong>Claude&nbsp;Code</strong> today. Cursor, Windsurf, Copilot and Aider are in beta.</p>
-    </div>
-  </div>
-
-  <aside class="card note" aria-label="Example: a note written by an AI">
-    <svg class="clip" aria-hidden="true" width="26" height="64" viewBox="0 0 26 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 20V8a5 5 0 0 1 10 0v40a8 8 0 0 1-16 0V16"/></svg>
-    <div class="card-head"><span class="typed strong">src/billing</span><span class="typed muted">4 files</span></div>
-    <div class="ruled note-body">
-      <p class="typed">Takes payments through Stripe and creates invoices.</p>
-      <p class="typed"><span class="muted">Why:</span> keeps payment code away from the rest of the app.</p>
-      <p class="typed muted">Note by Claude Code</p>
-      <p class="typed change" id="note-change" hidden>checkout.ts changed after this note was written.</p>
-    </div>
-    <div class="stamps" aria-hidden="true">
-      <span class="stamp stamp-ok" id="stamp-ok">Up to date</span>
-      <span class="stamp stamp-out" id="stamp-out">Out of date</span>
-    </div>
-    <div class="note-actions">
-      <button class="btn btn-line" type="button" id="note-toggle">Edit checkout.ts</button>
-      <span class="sr" aria-live="polite" id="note-status"></span>
-    </div>
-  </aside>
-</section>
-
-<section class="drawer-section" aria-labelledby="why-title">
-  <h2 class="tab" id="why-title">Why it's hard</h2>
-  <div class="card guide-card why">
-    <p class="statement">Your AI builds a feature in ten minutes. A week later, nobody remembers why that folder exists: not you, and not the AI.</p>
-    <ul class="typed-list">
-      <li>Folders appear that you never named.</li>
-      <li>Reading every file to find your way back takes days.</li>
-      <li>Old explanations stay around after the code has changed.</li>
+    <ul class="facts" aria-label="Facts">
+      <li><b>8</b> MCP tools</li>
+      <li><b>0</b> network listeners</li>
+      <li>Notes live <b>in your repo</b></li>
+      <li><b>158</b> tests passing</li>
     </ul>
-  </div>
-</section>
+  </section>
 
-<section class="drawer-section" id="how" aria-labelledby="how-title">
-  <h2 class="tab" id="how-title">How it works</h2>
-  <div class="card guide-card">
+  <!-- PRODUCT -->
+  <section class="frame product x" aria-label="Product demo">
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" aria-selected="true" aria-controls="p-status" id="t-status"><svg class="i"><use href="#i-terminal"/></svg>kenwise status</button>
+      <button role="tab" aria-selected="false" aria-controls="p-agent" id="t-agent" tabindex="-1"><svg class="i"><use href="#i-bot"/></svg>Agent session</button>
+      <button role="tab" aria-selected="false" aria-controls="p-note" id="t-note" tabindex="-1"><svg class="i"><use href="#i-file-json"/></svg>One note</button>
+      <span class="tabs-note">Real output from a demo repo, copied verbatim</span>
+    </div>
+
+    <div class="window">
+      <div class="win-bar"><i></i><i></i><i></i><span id="win-title">~/shop</span></div>
+
+      <div class="panel" role="tabpanel" id="p-status" aria-labelledby="t-status">
+        <div class="term" aria-live="polite">
+<pre><span class="pr">$</span> kenwise status
+<span class="hd">shop: (the repository itself is not described)</span>
+7 folders · <span class="ok" id="c-ok">5 up to date</span> · <span class="dim" id="c-out">0 out of date</span> · <span class="dim">2 not described</span>
+
+<span class="row" data-p="scripts">scripts/       <span class="s ok">up to date </span>    Deploy and seed scripts</span>
+<span class="row" data-p="src">src/           <span class="s ok">up to date </span>    Application code</span>
+<span class="row" data-p="api">  api/         <span class="s ok">up to date </span>    HTTP routes</span>
+<span class="row" data-p="auth">  auth/        <span class="s ok">up to date </span>    Login and sessions</span>
+<span class="row" data-p="billing">  billing/     <span class="s ok">up to date </span>    Charges customers through Stripe</span>
+<span class="row">  search/      <span class="s dim">not described</span></span>
+<span class="row">tests/         <span class="s dim">not described</span></span>
+
+Needs a look:
+<span id="needs"><span class="nl">  src/search/ (not described)</span>
+<span class="nl">  tests/ (not described)</span></span></pre>
+        </div>
+        <div class="try">
+          <p><svg class="i"><use href="#i-pencil"/></svg><span id="try-text">Try it: change one file the agent described.</span></p>
+          <button class="btn solid sm" id="edit" type="button"><code>echo "refund()" &gt;&gt; src/billing/charge.ts</code></button>
+          <button class="btn ghost sm" id="reset" type="button" hidden><svg class="i"><use href="#i-rotate-ccw"/></svg>Undo</button>
+        </div>
+      </div>
+
+      <div class="panel" role="tabpanel" id="p-agent" aria-labelledby="t-agent" hidden>
+        <ol class="log">
+          <li><div class="call"><svg class="i"><use href="#i-map"/></svg><code>get_map</code><span class="args">{ depth: 2 }</span></div>
+            <div class="res">7 folders · <span class="dim">7 not described</span></div></li>
+          <li><div class="call"><svg class="i"><use href="#i-file-pen-line"/></svg><code>report</code><span class="args">"Added Stripe billing" · 6 paths</span></div>
+            <div class="res"><span class="ok">5 accepted</span> · <span class="bad">1 rejected</span>
+              <pre class="json">{ "path": "src/payments",
+  "reason": "Referenced path does not exist in workspace tree (hallucinated path: src/payments)" }</pre></div></li>
+          <li class="human"><div class="call"><svg class="i"><use href="#i-pencil"/></svg><span>You change <code>src/billing/charge.ts</code></span></div></li>
+          <li><div class="call"><svg class="i"><use href="#i-folder-open"/></svg><code>get_folder</code><span class="args">"src/billing"</span></div>
+            <pre class="json">{ "path": "src/billing", "status": <span class="bad">"Outdated"</span>,
+  "purpose": "Charges customers through Stripe",
+  "why": "Checkout needed real payments" }</pre></li>
+          <li><div class="call"><svg class="i"><use href="#i-folder-open"/></svg><code>get_folder</code><span class="args">"src/search"</span></div>
+            <pre class="json">{ "path": "src/search", "status": <span class="dim">"undescribed"</span>,
+  "hint": "No one has described this folder yet. Read its code; after you change it, call report with what it is for and why it exists." }</pre></li>
+        </ol>
+      </div>
+
+      <div class="panel" role="tabpanel" id="p-note" aria-labelledby="t-note" hidden>
+        <div class="note-grid">
+          <article class="note">
+            <header><svg class="i"><use href="#i-folder-x"/></svg><code>src/billing/</code><span class="tag out">out of date</span></header>
+            <dl>
+              <dt>Purpose</dt><dd>Charges customers through Stripe</dd>
+              <dt>Why it exists</dt><dd>Checkout needed real payments</dd>
+              <dt>Role</dt><dd>services</dd>
+              <dt>Written by</dt><dd>Claude Code</dd>
+              <dt>During</dt><dd>"Added Stripe billing"</dd>
+              <dt>Version</dt><dd>2</dd>
+            </dl>
+            <p class="note-foot">Stored as JSON in <code>.project/cards/</code>, so it is versioned with your code.</p>
+          </article>
+          <div class="note-side">
+            <p>A note is checked <b>every time it is read</b>. Kenwise keeps a fingerprint of the files under the folder from when the note was written. If the files no longer match, the note is reported as out of date and your agent knows not to trust it.</p>
+            <p>The agent is never handed an old description as if it were current.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW -->
+  <section class="frame sect x" id="how">
+    <div class="sect-head">
+      <p class="eyebrow">How it works</p>
+      <h2>Three tool calls. No dashboard to babysit.</h2>
+    </div>
+    <div class="flow" aria-label="Your agent talks to kenwise over MCP; kenwise stores notes in your repo and checks them against your files">
+      <div class="node"><span class="ico"><svg class="i"><use href="#i-bot"/></svg></span><div><b>Your coding agent</b><small>Claude Code, …</small></div></div>
+      <div class="wire"><span>MCP · stdio</span></div>
+      <div class="node core"><span class="ico"><img src="/icon-inverse.svg" alt="" width="26" height="26"></span><div><b>kenwise mcp</b><small>local process, no ports</small></div></div>
+      <div class="wire back"><span>check on every read</span></div>
+      <div class="node"><span class="ico"><svg class="i"><use href="#i-folder-check"/></svg></span><div><b>Notes in your repo</b><small>.project/cards/*.json</small></div></div>
+    </div>
     <ol class="steps">
       <li>
-        <h3>Connect your AI</h3>
-        <p>One command tells your assistant it can leave notes.</p>
-        <code class="typed">orient init --agent claude</code>
+        <span class="n">01</span><svg class="i big"><use href="#i-map"/></svg>
+        <h3>The agent reads the map</h3>
+        <p><code>get_map</code> lists every folder with its status and one-line purpose, plus what needs attention. The agent starts with context instead of guessing.</p>
       </li>
       <li>
-        <h3>Keep working</h3>
-        <p>As it writes code, your AI adds a short note to each folder it touches: what it is, and why.</p>
+        <span class="n">02</span><svg class="i big"><use href="#i-file-pen-line"/></svg>
+        <h3>It reports what it changed</h3>
+        <p>After a change, the agent calls <code>report</code> with each path's purpose and reason. Paths that don't exist are rejected; the rest are saved with a fingerprint of their files.</p>
       </li>
       <li>
-        <h3>Open the map</h3>
-        <p>See every folder with its note. Notes whose code changed are flagged, and folders with no note say so.</p>
-        <code class="typed">orient open</code>
+        <span class="n">03</span><svg class="i big"><use href="#i-shield-check"/></svg>
+        <h3>Every read is checked</h3>
+        <p>Each time a note is read, by any agent session or by you, it is compared with the files on disk. Changed code means <span class="tag out">out of date</span>.</p>
       </li>
     </ol>
-  </div>
-</section>
+  </section>
 
-<section class="drawer-section" id="see" aria-labelledby="see-title">
-  <h2 class="tab" id="see-title">What you see</h2>
-  <div class="card guide-card">
-    <p class="statement small">Your whole project as a folder tree. Pick a folder, read its note.</p>
-    <figure class="photo">
-      <img src="assets/app-explorer.webp" width="2200" height="1375" alt="Orient showing the folder tree of a shop app on the left and the note for its src/auth folder on the right: it handles sign-in and sessions, every private page goes through middleware.ts, marked Fresh, written by Claude Code." loading="lazy" decoding="async">
-      <figcaption class="typed muted">The real app, on a demo shop project.</figcaption>
-    </figure>
-  </div>
+  <!-- HONEST -->
+  <section class="frame sect x" id="honest">
+    <div class="sect-head">
+      <p class="eyebrow">Why trust it</p>
+      <h2>Notes that can't quietly lie.</h2>
+      <p class="sub">AI agents write confident documentation about code that has since changed, or never existed. Kenwise is built so that can't happen silently.</p>
+    </div>
+    <div class="bento">
+      <article class="tile wide">
+        <svg class="i big"><use href="#i-ban"/></svg>
+        <h3>Made-up paths are rejected</h3>
+        <p>If an agent describes a folder that isn't there, the note is refused, with the reason.</p>
+        <pre class="json small">rejected  src/payments
+reason    hallucinated path: src/payments</pre>
+      </article>
+      <article class="tile">
+        <svg class="i big"><use href="#i-history"/></svg>
+        <h3>Notes expire with the code</h3>
+        <p>Edit a file under a described folder and its note goes out of date immediately, for every session.</p>
+        <div class="flip"><span class="tag ok">up to date</span><svg class="i"><use href="#i-arrow-right"/></svg><span class="tag out">out of date</span></div>
+      </article>
+      <article class="tile">
+        <svg class="i big"><use href="#i-circle-dashed"/></svg>
+        <h3>Missing stays missing</h3>
+        <p>A folder nobody described is shown as <span class="tag none">not described</span>. Kenwise never writes a description itself.</p>
+      </article>
+      <article class="tile">
+        <svg class="i big"><use href="#i-hard-drive"/></svg>
+        <h3>Local and in git</h3>
+        <p>No server, no account. Notes are JSON files in your repo, reviewed and versioned like code.</p>
+      </article>
+      <article class="tile">
+        <svg class="i big"><use href="#i-users"/></svg>
+        <h3>Shared across sessions</h3>
+        <p>A note one agent session writes is read back by the next one, with its current status.</p>
+      </article>
+    </div>
+  </section>
 
-  <div class="pair">
-    <figure class="card shot">
-      <span class="stamp stamp-ok static">Up to date</span>
-      <img src="assets/note-fresh.webp" width="1536" height="700" alt="Note for src/auth, marked Fresh: sign-in, sessions and the check that protects private pages." loading="lazy" decoding="async">
-      <figcaption>The note matches the code. You can trust it.</figcaption>
-    </figure>
-    <figure class="card shot">
-      <span class="stamp stamp-out static">Out of date</span>
-      <img src="assets/note-outdated.webp" width="1536" height="800" alt="Note for src/billing, marked Outdated, with a warning that files changed after the note was written." loading="lazy" decoding="async">
-      <figcaption>Files changed after the note was written, so Orient warns you before you rely on it.</figcaption>
-    </figure>
-    <figure class="card shot wide">
-      <span class="stamp stamp-plain static">No note</span>
-      <img src="assets/note-missing.webp" width="1536" height="436" alt="The src/orders folder: not described yet, with a ready-made sentence to ask your AI to describe it." loading="lazy" decoding="async">
-      <figcaption>Folders nobody described say so, with a sentence you can paste to your AI. Orient never makes a note up.</figcaption>
-    </figure>
-    <figure class="card shot wide">
-      <span class="stamp stamp-plain static">Needs a look</span>
-      <img src="assets/inbox-light.webp" width="1600" height="1058" alt="The review list: notes that went out of date, each with a button to review it." loading="lazy" decoding="async">
-      <figcaption>One list of everything that needs your eyes after your AI has been busy.</figcaption>
-    </figure>
-  </div>
-</section>
-
-<section class="drawer-section" aria-labelledby="trust-title">
-  <h2 class="tab" id="trust-title">Why you can trust it</h2>
-  <div class="card guide-card trust">
-    <dl class="ledger">
-      <div><dt>Runs on your computer</dt><dd>Your code is never uploaded. No account, no server of ours.</dd></div>
-      <div><dt>Never makes things up</dt><dd>Notes come only from your AI. A folder without one is shown as “not described”.</dd></div>
-      <div><dt>Notes live in your project</dt><dd>Plain files in <code>.project/cards</code>, saved with git like the rest of your code.</dd></div>
-      <div><dt>Free, code on GitHub</dt><dd>Read every line of it before you run it.</dd></div>
-    </dl>
+  <!-- TOOLS -->
+  <section class="frame sect x" id="tools">
+    <div class="sect-head">
+      <p class="eyebrow">Reference</p>
+      <h2>What your agent gets, and what you get.</h2>
+    </div>
+    <div class="ref">
+      <div class="ref-col">
+        <h3><svg class="i"><use href="#i-plug"/></svg>MCP tools <span class="count">8</span></h3>
+        <table>
+          <tr><td><code>get_map</code></td><td>Every folder: up to date, out of date, empty or not described, its purpose, and what needs attention</td></tr>
+          <tr><td><code>get_folder</code> <code>get_file</code></td><td>One path's note with live status, or "not described" with a hint</td></tr>
+          <tr><td><code>report</code></td><td>The agent describes what it created or changed</td></tr>
+          <tr><td><code>get_overview</code></td><td>The note for the repository as a whole</td></tr>
+          <tr><td><code>find_for_task</code></td><td>Notes whose words match a task description</td></tr>
+          <tr><td><code>get_conventions</code></td><td>Conventions recorded for an area</td></tr>
+          <tr><td><code>get_impact</code></td><td>Reverse dependencies for a path, when import data exists</td></tr>
+        </table>
+      </div>
+      <div class="ref-col">
+        <h3><svg class="i"><use href="#i-terminal"/></svg>Commands</h3>
+        <table>
+          <tr><td><code>kenwise status</code></td><td>Every folder and whether its note is up to date</td></tr>
+          <tr><td><code>kenwise doctor</code></td><td>Checks Node, git, the repo, and that an agent is connected</td></tr>
+          <tr><td><code>kenwise init --agent claude</code></td><td>Connects an agent (keeps a backup of its config)</td></tr>
+          <tr><td><code>kenwise remove</code></td><td>Restores agent config exactly as it was</td></tr>
+          <tr><td><code>kenwise ci</code></td><td>Fails a build when too many notes are out of date</td></tr>
+          <tr><td><code>kenwise mcp</code></td><td>The server your agent starts (you don't run this)</td></tr>
+        </table>
+      </div>
+    </div>
     <div class="agents">
-      <h3>Works with</h3>
-      <ul>
-        <li><span>Claude Code</span><span class="stamp stamp-ok static">Ready</span></li>
-        <li><span>Cursor</span><span class="stamp stamp-plain static">Beta</span></li>
-        <li><span>Windsurf</span><span class="stamp stamp-plain static">Beta</span></li>
-        <li><span>GitHub Copilot</span><span class="stamp stamp-plain static">Beta</span></li>
-        <li><span>Aider</span><span class="stamp stamp-plain static">Beta</span></li>
-      </ul>
+      <span class="agents-label">Agents</span>
+      <span class="agent tested"><svg class="i"><use href="#i-circle-check"/></svg>Claude Code <em>tested end to end</em></span>
+      <span class="agent"><svg class="i"><use href="#i-circle-dashed"/></svg>Cursor</span>
+      <span class="agent"><svg class="i"><use href="#i-circle-dashed"/></svg>Windsurf</span>
+      <span class="agent"><svg class="i"><use href="#i-circle-dashed"/></svg>GitHub Copilot</span>
+      <span class="agent"><svg class="i"><use href="#i-circle-dashed"/></svg>Aider</span>
+      <span class="agents-note">Dashed: config is written, not yet tested with the real tool.</span>
     </div>
-  </div>
-</section>
+  </section>
 
-<section class="drawer-section" id="install" aria-labelledby="install-title">
-  <h2 class="tab" id="install-title">Install</h2>
-  <div class="card guide-card">
-    <p class="statement small">Orient isn't on npm yet, so you build it once from the code. You need Node.js 20 or newer and git.</p>
-    <div class="cmd cmd-block">
-      <pre class="cmd-lines" id="setup-cmd"><span class="c"># 1. Get Orient (once)</span>
-git clone https://github.com/jeeva-m-21/orient &amp;&amp; cd orient
-corepack pnpm install &amp;&amp; corepack pnpm build &amp;&amp; (cd packages/web &amp;&amp; corepack pnpm run build)
-ORIENT=$PWD/packages/cli/dist/bin.js
-
-<span class="c"># 2. In your own project</span>
-cd /path/to/your/project
-node $ORIENT init --agent claude   <span class="c"># connect your AI</span>
-node $ORIENT open                  <span class="c"># open your map</span></pre>
-      <button class="btn btn-ink" type="button" data-copy>
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg>
-        <span class="btn-label">Copy</span>
-      </button>
+  <!-- INSTALL -->
+  <section class="frame sect x" id="install">
+    <div class="sect-head">
+      <p class="eyebrow">Install</p>
+      <h2>Two minutes, from source.</h2>
+      <p class="sub">Kenwise isn't on npm yet. You need Node 18+ and git.</p>
     </div>
-    <p class="hint">Then ask your AI to describe a folder, and refresh the map.</p>
-  </div>
-</section>
+    <div class="install">
+      <ol class="cmds">
+        <li><span class="step">1</span><div><p>Build it</p><pre><code>git clone https://github.com/jeeva-m-21/kenwise.git
+cd kenwise &amp;&amp; corepack pnpm install &amp;&amp; corepack pnpm build</code></pre></div></li>
+        <li><span class="step">2</span><div><p>Put <code>kenwise</code> on your PATH</p><pre><code>cd packages/cli &amp;&amp; npm link</code></pre></div></li>
+        <li><span class="step">3</span><div><p>Connect your agent, from the repo you want mapped</p><pre><code>kenwise init --agent claude</code></pre></div></li>
+        <li><span class="step">4</span><div><p>Tell the agent to use it: add this to <code>CLAUDE.md</code></p><pre><code>Before working in this repo, call the kenwise get_map tool.
+After changing code, call report describing each folder you created or changed.</code></pre></div></li>
+      </ol>
+      <aside class="install-side">
+        <button class="btn solid lg block" id="copy-setup-2" type="button"><svg class="i"><use href="#i-copy"/></svg><span>Copy all setup steps</span></button>
+        <p>Restart Claude Code in that repo and approve the server when asked. Then check:</p>
+        <pre><code>kenwise doctor
+kenwise status</code></pre>
+        <p class="small">Changed your mind? <code>kenwise remove</code> restores your agent config exactly.</p>
+      </aside>
+    </div>
+  </section>
 
-<section class="drawer-section" id="faq" aria-labelledby="faq-title">
-  <h2 class="tab" id="faq-title">Questions</h2>
-  <div class="faq">
-    <details class="card qa">
-      <summary>Does my code leave my computer?</summary>
-      <p>No. Orient runs on your machine and only accepts connections from it. There is no account and no server of ours.</p>
-    </details>
-    <details class="card qa">
-      <summary>Do I need an AI coding assistant?</summary>
-      <p>Yes. Orient doesn't write notes itself; your assistant does. Without one, you still get the folder map, just without notes.</p>
-    </details>
-    <details class="card qa">
-      <summary>How does my AI talk to Orient?</summary>
-      <p>Through MCP, a standard way for AI assistants to use tools. <code>orient init</code> sets it up, so you don't need to know the details.</p>
-    </details>
-    <details class="card qa">
-      <summary>How does it know a note is out of date?</summary>
-      <p>When your AI writes a note, Orient remembers exactly what the files in that folder looked like. If any of them change later, the note is flagged until your AI writes a fresh one.</p>
-    </details>
-    <details class="card qa">
-      <summary>Which languages does it work with?</summary>
-      <p>All of them. Notes are about folders, not syntax.</p>
-    </details>
-    <details class="card qa">
-      <summary>Is it ready to use?</summary>
-      <p>It's early. The core works end to end with Claude Code. Other assistants are in beta, and some features, like automatic dependency maps, are still being built.</p>
-    </details>
-  </div>
-</section>
-
+  <!-- STATUS -->
+  <section class="frame sect x last" id="status">
+    <div class="sect-head">
+      <p class="eyebrow">Honest status</p>
+      <h2>What isn't done yet.</h2>
+    </div>
+    <ul class="todo">
+      <li><svg class="i"><use href="#i-circle-dashed"/></svg><div><b>Not on npm.</b> Install from source for now; a single <code>npx</code> package is next.</div></li>
+      <li><svg class="i"><use href="#i-circle-dashed"/></svg><div><b>Notes are written by agents only.</b> Dependencies, routes and key files aren't extracted from the code yet.</div></li>
+      <li><svg class="i"><use href="#i-circle-dashed"/></svg><div><b>One agent tested.</b> Claude Code is verified end to end; the others have configs but no real-world test.</div></li>
+    </ul>
+  </section>
 </main>
 
-<footer class="drawer drawer-bottom">
-  <div class="drawer-inner">
-    <p class="foot-line">Understand the code your AI wrote.</p>
-    <a class="holder" href="#top" aria-label="Orient, back to top">
-      <img src="favicon.svg" alt="" width="20" height="20">
-      <span>Orient</span>
-    </a>
-    <ul class="drawer-links drawer-links-end">
-      <li><a href="#install">Install</a></li>
-      <li><a href="https://github.com/jeeva-m-21/orient" rel="noopener">GitHub</a></li>
-    </ul>
+<footer class="foot">
+  <div class="foot-in">
+    <a class="logo" href="/"><img src="/icon.svg" alt="" width="22" height="22"><span>kenwise</span></a>
+    <p>Know the code your AI wrote.</p>
+    <a href="https://github.com/jeeva-m-21/kenwise"><svg class="i gh"><use href="#i-github"/></svg>Source on GitHub</a>
   </div>
 </footer>
 
+<div class="toast" id="toast" role="status" aria-live="polite"><svg class="i"><use href="#i-check"/></svg><span>Setup steps copied</span></div>
+
 <script>
 (() => {
-  const setup = document.getElementById('setup-cmd').textContent
-    .split('\n').map(l => l.replace(/\s+#.*$/, ''))
-    .filter(l => l.trim() && !l.trim().startsWith('#')).join('\n');
-  document.querySelectorAll('[data-copy]').forEach(btn => {
-    const label = btn.querySelector('.btn-label');
-    const base = label.textContent;
-    let t;
-    btn.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(setup); label.textContent = 'Copied'; }
-      catch { label.textContent = 'Copy failed: select the text'; }
-      btn.classList.add('done');
-      clearTimeout(t);
-      t = setTimeout(() => { label.textContent = base; btn.classList.remove('done'); }, 1800);
+  const SETUP = `git clone https://github.com/jeeva-m-21/kenwise.git
+cd kenwise && corepack pnpm install && corepack pnpm build
+cd packages/cli && npm link
+# then, inside the repo you want mapped:
+kenwise init --agent claude`;
+  const toast = document.getElementById('toast');
+  let tt;
+  const show = (msg) => { toast.querySelector('span').textContent = msg; toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('on'), 1800); };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(SETUP); show('Setup steps copied'); }
+    catch { show('Copy failed: select the steps below'); location.hash = 'install'; }
+  };
+  document.getElementById('copy-setup').addEventListener('click', copy);
+  document.getElementById('copy-setup-2').addEventListener('click', copy);
+
+  // Tabs
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  const titles = { 't-status': '~/shop', 't-agent': 'Claude Code · kenwise (MCP)', 't-note': '.project/cards/src-billing-ff6f4ac2.json' };
+  const select = (t) => {
+    tabs.forEach((x) => { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; document.getElementById(x.getAttribute('aria-controls')).hidden = !on; });
+    document.getElementById('win-title').textContent = titles[t.id];
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => select(t));
+    t.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; select(n); n.focus(); }
     });
   });
 
-  const note = document.querySelector('.note');
-  const toggle = document.getElementById('note-toggle');
-  const change = document.getElementById('note-change');
-  const status = document.getElementById('note-status');
-  toggle.addEventListener('click', () => {
-    const out = note.classList.toggle('is-out');
-    change.hidden = !out;
-    toggle.textContent = out ? 'Ask Claude to re-describe it' : 'Edit checkout.ts';
-    status.textContent = out ? 'checkout.ts changed. The note is now out of date.' : 'Claude re-described the folder. The note is up to date again.';
+  // The edit demo: both states are real `status` output (before and after the edit).
+  const editBtn = document.getElementById('edit'), resetBtn = document.getElementById('reset');
+  const rows = (p) => document.querySelector(`.row[data-p="${p}"] .s`);
+  const needs = document.getElementById('needs');
+  const before = needs.innerHTML;
+  const after = `<span class="nl new">  src/ (out of date)</span>\n<span class="nl new">  src/billing/ (out of date)</span>\n<span class="nl">  src/search/ (not described)</span>\n<span class="nl">  tests/ (not described)</span>`;
+  const setState = (edited) => {
+    for (const p of ['src', 'billing']) {
+      const s = rows(p);
+      s.textContent = edited ? 'out of date' : 'up to date ';
+      s.className = 's ' + (edited ? 'bad stamp' : 'ok');
+    }
+    document.getElementById('c-ok').textContent = edited ? '3 up to date' : '5 up to date';
+    const co = document.getElementById('c-out'); co.textContent = edited ? '2 out of date' : '0 out of date'; co.className = edited ? 'bad' : 'dim';
+    needs.innerHTML = edited ? after : before;
+    editBtn.hidden = edited; resetBtn.hidden = !edited;
+    document.getElementById('try-text').textContent = edited
+      ? 'The notes for src/ and src/billing/ no longer match their files, so they are out of date.'
+      : 'Try it: change one file the agent described.';
+  };
+  editBtn.addEventListener('click', () => { setState(true); resetBtn.focus(); });
+  resetBtn.addEventListener('click', () => { setState(false); editBtn.focus(); });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const el = document.activeElement;
+    if (el && (el.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(el.tagName))) return;
+    const k = e.key.toLowerCase();
+    if (k === 'c') copy();
+    else if (k === 'g') location.href = 'https://github.com/jeeva-m-21/kenwise';
+    else if (k === 'd') location.href = 'https://github.com/jeeva-m-21/kenwise#readme';
+    else if (k === 's') document.getElementById('install').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
 })();
 </script>
