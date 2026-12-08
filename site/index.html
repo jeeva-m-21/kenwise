@@ -24,7 +24,7 @@
 
 <div class="announce">
   <span><b>Orient is now Kenwise.</b> Same tool, new name.</span>
-  <a href="https://github.com/jeeva-m-21/orient">View the code <svg class="i"><use href="#i-arrow-right"/></svg></a>
+  <a href="https://github.com/jeeva-m-21/kenwise">View the code <svg class="i"><use href="#i-arrow-right"/></svg></a>
 </div>
 
 <header class="top">
@@ -40,7 +40,7 @@
       <a href="#install">Install</a>
     </nav>
     <div class="top-cta">
-      <a class="btn ghost" href="https://github.com/jeeva-m-21/orient"><svg class="i gh"><use href="#i-github"/></svg>GitHub <kbd>G</kbd></a>
+      <a class="btn ghost" href="https://github.com/jeeva-m-21/kenwise"><svg class="i gh"><use href="#i-github"/></svg>GitHub <kbd>G</kbd></a>
       <a class="btn solid" href="#install">Set it up <kbd>S</kbd></a>
     </div>
   </div>
@@ -54,7 +54,7 @@
     <p class="lede">Your coding agent leaves a short note on every folder it touches: what it's for and why it exists. Kenwise checks every note against the code, rejects paths that don't exist, and marks a note <span class="tag out">out of date</span> the moment its code changes.</p>
     <div class="hero-cta">
       <button class="btn solid lg" id="copy-setup" type="button"><svg class="i"><use href="#i-copy"/></svg><span>Copy setup</span> <kbd>C</kbd></button>
-      <a class="btn ghost lg" href="https://github.com/jeeva-m-21/orient#readme"><svg class="i"><use href="#i-book-open"/></svg>Read the docs <kbd>D</kbd></a>
+      <a class="btn ghost lg" href="https://github.com/jeeva-m-21/kenwise#readme"><svg class="i"><use href="#i-book-open"/></svg>Read the docs <kbd>D</kbd></a>
     </div>
     <ul class="facts" aria-label="Facts">
       <li><b>8</b> MCP tools</li>
@@ -265,7 +265,7 @@ reason    hallucinated path: src/payments</pre>
     </div>
     <div class="install">
       <ol class="cmds">
-        <li><span class="step">1</span><div><p>Build it</p><pre><code>git clone https://github.com/jeeva-m-21/orient.git kenwise
+        <li><span class="step">1</span><div><p>Build it</p><pre><code>git clone https://github.com/jeeva-m-21/kenwise.git
 cd kenwise &amp;&amp; corepack pnpm install &amp;&amp; corepack pnpm build</code></pre></div></li>
         <li><span class="step">2</span><div><p>Put <code>kenwise</code> on your PATH</p><pre><code>cd packages/cli &amp;&amp; npm link</code></pre></div></li>
         <li><span class="step">3</span><div><p>Connect your agent, from the repo you want mapped</p><pre><code>kenwise init --agent claude</code></pre></div></li>
@@ -300,7 +300,7 @@ kenwise status</code></pre>
   <div class="foot-in">
     <a class="logo" href="/"><img src="/icon.svg" alt="" width="22" height="22"><span>kenwise</span></a>
     <p>Know the code your AI wrote.</p>
-    <a href="https://github.com/jeeva-m-21/orient"><svg class="i gh"><use href="#i-github"/></svg>Source on GitHub</a>
+    <a href="https://github.com/jeeva-m-21/kenwise"><svg class="i gh"><use href="#i-github"/></svg>Source on GitHub</a>
   </div>
 </footer>
 
@@ -308,7 +308,7 @@ kenwise status</code></pre>
 
 <script>
 (() => {
-  const SETUP = `git clone https://github.com/jeeva-m-21/orient.git kenwise
+  const SETUP = `git clone https://github.com/jeeva-m-21/kenwise.git
 cd kenwise && corepack pnpm install && corepack pnpm build
 cd packages/cli && npm link
 # then, inside the repo you want mapped:
@@ -368,8 +368,8 @@ kenwise init --agent claude`;
     if (el && (el.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(el.tagName))) return;
     const k = e.key.toLowerCase();
     if (k === 'c') copy();
-    else if (k === 'g') location.href = 'https://github.com/jeeva-m-21/orient';
-    else if (k === 'd') location.href = 'https://github.com/jeeva-m-21/orient#readme';
+    else if (k === 'g') location.href = 'https://github.com/jeeva-m-21/kenwise';
+    else if (k === 'd') location.href = 'https://github.com/jeeva-m-21/kenwise#readme';
     else if (k === 's') document.getElementById('install').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
 })();

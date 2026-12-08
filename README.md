@@ -66,7 +66,7 @@ Needs a look:
 Kenwise isn't on npm yet, so install from source. You need Node 18+ and git.
 
 ```bash
-git clone https://github.com/jeeva-m-21/orient.git kenwise
+git clone https://github.com/jeeva-m-21/kenwise.git
 cd kenwise && corepack pnpm install && corepack pnpm build
 cd packages/cli && npm link        # puts `kenwise` on your PATH
 ```

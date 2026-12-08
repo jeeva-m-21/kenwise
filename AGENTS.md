@@ -5,9 +5,9 @@
 > intended design; many items there are marked done but were never wired into the running product.
 > When they disagree with this file, trust this file and the code.
 >
-> Last updated: 2026-12-08 · Branch: `feat/real-repo-map` · Repo is **public** (`jeeva-m-21/kenwise`, renamed from `orient`).
+> Last updated: 2026-12-08 · Branch: `main` · Repo is **public**: `jeeva-m-21/kenwise` (moved from `jeeva-m-21/orient`, which will be deleted).
 >
-> **Renamed to Kenwise on 2026-12-08.** Done: brand (`brand/`), website (`site/`), README, GitHub repo name, a `kenwise` bin alias next to `orient`. Not yet renamed: package names (`@orient/*`), the `.project/` folder, the MCP server key `orient` written by `init`, `~/.config/orient`, CLI help text.
+> **Renamed to Kenwise on 2026-12-08.** Done: brand (`brand/`), website (`site/`), README, new GitHub repo `jeeva-m-21/kenwise`, a `kenwise` bin alias next to `orient`. Not yet renamed: package names (`@orient/*`), the `.project/` folder, the MCP server key `orient` written by `init`, `~/.config/orient`, CLI help text.
 >
 > **Agent-only since 2026-12-08:** the web UI (`packages/web`) and the HTTP server (`daemon/src/lifecycle.ts`, Fastify, SSE) were removed at the user's request. Orient is now the `orient` CLI plus the MCP server. The UI is in git history (commit `36791bf` and earlier) if it is ever wanted back.
 
