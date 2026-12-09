@@ -22,7 +22,7 @@ const program = new Command();
 program
   .name('kenwise')
   .description('Know the code your AI wrote: your coding agent describes each folder as it works; Kenwise keeps those notes honest')
-  .version('0.1.0');
+  .version('0.1.1');
 
 program
   .command('status')
@@ -97,9 +97,16 @@ program
   .option('-a, --agent <agents...>', 'Explicit list of agents to configure (claude, cursor, windsurf, copilot, aider)')
   .action(async (cmdOptions) => {
     const cwd = process.cwd();
-    const result = await applyAgentConfigs(cwd, {
-      agents: cmdOptions.agent as SupportedAgent[] | undefined
-    });
+    let result;
+    try {
+      result = await applyAgentConfigs(cwd, {
+        agents: cmdOptions.agent as SupportedAgent[] | undefined
+      });
+    } catch (err) {
+      console.error(err instanceof Error ? err.message : String(err));
+      process.exitCode = 1;
+      return;
+    }
 
     if (result.configuredAgents.length === 0) {
       console.log('No supported AI coding agents detected in current workspace.');

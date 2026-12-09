@@ -23,6 +23,30 @@ export function orientMcpLaunch(): { command: string; args: string[] } {
 
 export type SupportedAgent = 'claude' | 'cursor' | 'windsurf' | 'copilot' | 'aider';
 
+export const SUPPORTED_AGENTS: readonly SupportedAgent[] = ['claude', 'cursor', 'windsurf', 'copilot', 'aider'];
+
+const AGENT_ALIASES: Record<string, SupportedAgent> = {
+  'claude-code': 'claude',
+  claudecode: 'claude',
+  'github-copilot': 'copilot'
+};
+
+/** Maps user-typed agent names (any case, common aliases) to supported agents; throws on an unknown name. */
+export function resolveAgents(names: readonly string[]): SupportedAgent[] {
+  const resolved: SupportedAgent[] = [];
+  for (const raw of names) {
+    const name = raw.trim().toLowerCase();
+    const agent = (SUPPORTED_AGENTS as readonly string[]).includes(name)
+      ? (name as SupportedAgent)
+      : AGENT_ALIASES[name];
+    if (!agent) {
+      throw new Error(`Unknown agent "${raw}". Supported agents: ${SUPPORTED_AGENTS.join(', ')}.`);
+    }
+    if (!resolved.includes(agent)) resolved.push(agent);
+  }
+  return resolved;
+}
+
 export interface ConfigModification {
   agent: SupportedAgent;
   relPath: string;
@@ -220,7 +244,7 @@ export async function applyAgentConfigs(
   options: { agents?: SupportedAgent[]; force?: boolean } = {}
 ): Promise<InitResult> {
   const targetAgents =
-    options.agents && options.agents.length > 0 ? options.agents : detectAgents(repoRoot);
+    options.agents && options.agents.length > 0 ? resolveAgents(options.agents) : detectAgents(repoRoot);
 
   const configuredAgents: SupportedAgent[] = [];
   const entries: ConfigEntryRecord[] = [];

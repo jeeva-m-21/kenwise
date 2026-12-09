@@ -49,10 +49,6 @@ pre code { background: none !important; border: 0 !important; padding: 0 !import
 .i.big { width: 22px; height: 22px; stroke-width: 1.5; }
 .i.gh { stroke: none; fill: currentColor; }
 
-/* Announcement */
-.announce { background: var(--ink); color: #efeee9; font-size: 13.5px; display: flex; gap: 14px; justify-content: center; align-items: center; padding: 8px 16px; flex-wrap: wrap; text-align: center; }
-.announce a { color: #fff; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255,255,255,.4); display: inline-flex; gap: 5px; align-items: center; }
-.announce a:hover { text-decoration-color: #fff; }
 
 /* Header */
 .top { position: sticky; top: 0; z-index: 20; background: rgba(247,246,242,.86); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line); }
@@ -263,7 +259,6 @@ td:first-child code { white-space: nowrap; display: inline-block; margin: 0 4px 
   .win-bar span { transform: none; font-size: 11px; }
   td { padding: 10px 14px; display: block; width: 100% !important; border-bottom: 0; }
   tr { display: block; border-bottom: 1px solid #efede7; padding: 4px 0; }
-  .announce { font-size: 12.5px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

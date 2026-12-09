@@ -23,8 +23,6 @@ When an AI coding agent writes most of your code, you lose track of what's in yo
 
 Everything runs on your machine: no server, no account, no network listener. Notes are JSON files in your repo (`.kenwise/cards/`), so they're reviewed and versioned with the code.
 
-> Kenwise was called **Orient** until December 2026. Repos set up with Orient keep working: Kenwise still reads their `.project/` folder, and `kenwise migrate` moves it to `.kenwise/`. The old `orient` command still works too.
-
 ## How it works
 
 ```
@@ -63,20 +61,14 @@ Needs a look:
 
 ## Install
 
-Kenwise isn't on npm yet, so install from source. You need Node 18+ and git.
+You need Node 18+ and git. Inside the repository you want mapped:
 
 ```bash
-git clone https://github.com/jeeva-m-21/kenwise.git
-cd kenwise && corepack pnpm install && corepack pnpm build
-cd packages/cli && npm link        # puts `kenwise` on your PATH
+npx kenwise init --agent claude    # writes .mcp.json (and keeps a backup of any existing one)
+npx kenwise doctor                 # checks Node, git, the repo, and the agent connection
 ```
 
-Then, inside the repository you want mapped:
-
-```bash
-kenwise init --agent claude        # writes .mcp.json (and keeps a backup of any existing one)
-kenwise doctor                     # checks Node, git, the repo, and the agent connection
-```
+`init` points your agent at `npx -y kenwise mcp`, so there's nothing to install globally. Other agents: `cursor`, `windsurf`, `copilot`, `aider` (only Claude Code is tested end to end).
 
 Restart Claude Code in that repo and approve the server when it asks. To make your agent use Kenwise every time, add this to `CLAUDE.md`:
 
@@ -85,7 +77,7 @@ Before working in this repo, call the kenwise get_map tool.
 After changing code, call report describing each folder you created or changed.
 ```
 
-`kenwise remove` restores your agent config exactly as it was.
+`npx kenwise remove` restores your agent config exactly as it was.
 
 ## MCP tools
 
@@ -108,7 +100,7 @@ After changing code, call report describing each folder you created or changed.
 | `kenwise init --agent <name>` | Connects an agent (writes its MCP config; keeps a backup) |
 | `kenwise remove` | Restores the agent config files exactly as they were before `init` |
 | `kenwise ci [--max-outdated 15%] [--format tap\|junit\|json] [--export]` | Fails a CI build when too many notes are out of date |
-| `kenwise migrate` | Moves an Orient repo's `.project/` folder to `.kenwise/` (commit the move afterwards) |
+| `kenwise migrate` | Moves a legacy `.project/` folder to `.kenwise/` (commit the move afterwards) |
 | `kenwise mcp` | The MCP server your agent starts (you don't run this yourself) |
 
 ## Agents
@@ -120,7 +112,6 @@ After changing code, call report describing each folder you created or changed.
 
 ## Not done yet
 
-- Not published to npm (a single `npx` package is next).
 - Notes don't include dependencies, routes or key files yet (extractors exist in `packages/extractors` but aren't connected).
 
 See [`AGENTS.md`](AGENTS.md) for the full status board and next work.
@@ -146,4 +137,4 @@ corepack pnpm lint
 
 ## License
 
-MIT (a `LICENSE` file still needs to be added).
+MIT. See [`LICENSE`](LICENSE).

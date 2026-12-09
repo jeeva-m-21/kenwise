@@ -1,6 +1,6 @@
 # Handoff: Kenwise (formerly Orient)
 
-Last session: 2026-12-08. Read this first, then `AGENTS.md` (status board, commands, rules, code map).
+Last session: 2026-12-08. Status refreshed 2026-12-09. Read this first, then `AGENTS.md` (status board, commands, rules, code map).
 
 ## Where things are
 
@@ -10,6 +10,7 @@ Last session: 2026-12-08. Read this first, then `AGENTS.md` (status board, comma
 | Old repo | `github.com/jeeva-m-21/orient`: the user will delete it. Local remote `orient-old`. **Never push there.** |
 | Website | https://orient-smoky.vercel.app (Vercel project `orient`, static, deployed from `site/`) |
 | Brand | `brand/` (icon set, favicons, wordmark, social card; rules in `brand/README.md`) |
+| npm | `kenwise@0.1.0` is published (`latest`), maintainer `jeeva_4772`. Source: `packages/kenwise` |
 
 ## What the product is now
 
@@ -46,7 +47,8 @@ Gates: `corepack pnpm build`, `test` (30 files, 172 tests) and `lint` all pass.
 1. ~~Redeploy the site~~: done 2026-12-08 (live links point to `/kenwise`). Old note: The live deployment still links to `/orient` and says `.project/`, while `main` links to `/kenwise` and says `.kenwise/`. Do this before the old repo is deleted. Run `cd site && npx vercel@latest deploy --prod --yes`, then `rm -f .env.local`. Then check that `curl -s https://orient-smoky.vercel.app/ | grep -c jeeva-m-21/kenwise` prints 8. (The user interrupted the last redeploy, so ask before deploying.)
 2. ~~Finish the rename of the internals~~: done (see below).
 3. ~~The repo root can't be described~~: done. `report` accepts `""`, `"."` or `"./"`.
-4. **Publish to npm**: the package is ready in `packages/kenwise` and tested from a packed tarball. The user still has to add a `LICENSE` (the holder name is their call), run `npm login`, then `cd packages/kenwise && npm publish`. After that, switch the README and site install steps to `npx kenwise init --agent claude`.
+4. ~~Publish to npm~~: done 2026-12-08. `kenwise@0.1.0` is `latest` (npm also lists a `0.0.0-stage` placeholder from the first publish; leave it). Verified 2026-12-09 with a clean `npx -y kenwise@0.1.0` in a scratch repo: `init --agent claude` writes `.mcp.json` (`npx -y kenwise mcp`) and `status` works. MIT `LICENSE` (holder `jeeva-m-21`) is in the repo root and the package.
+   - Done 2026-12-09: LICENSE files committed; README and site install steps switched to `npx kenwise`; the "Orient is now Kenwise" banner and Orient mentions removed from the site and README; favicon links cache-busted (`?v=kenwise2`); unknown `--agent` crash fixed (`resolveAgents` in `cli/src/adapters.ts`, with tests; `claude-code` is an alias for `claude`). Package bumped to 0.1.1; publish it with `cd packages/kenwise && npm publish` (npm may ask for 2FA in the browser).
 5. **Things only the user can do:**
    - **Repo topics.** Setting them returns 403 because the token lacks the Administration permission. Suggested topics: mcp, model-context-protocol, ai-agents, claude-code, developer-tools, cli, typescript.
    - **Delete the old repo** once the site is redeployed.

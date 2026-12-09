@@ -9,7 +9,8 @@ import {
   applyAgentConfigs,
   removeAgentConfigs,
   previewConfigDiff,
-  mcpLaunchFor
+  mcpLaunchFor,
+  resolveAgents
 } from '../adapters.js';
 
 describe('Agent Adapters & Config Manifest (SPRINT-8.1)', () => {
@@ -47,6 +48,29 @@ describe('Agent Adapters & Config Manifest (SPRINT-8.1)', () => {
     // Create Aider marker
     fs.writeFileSync(path.join(tempRepo, '.aider.conf.yml'), 'model: gpt-4');
     expect(detectAgents(tempRepo)).toContain('aider');
+  });
+
+  it('resolves agent names and aliases, case-insensitively', () => {
+    expect(resolveAgents(['claude', 'Cursor'])).toEqual(['claude', 'cursor']);
+    expect(resolveAgents(['claude-code', 'claude'])).toEqual(['claude']);
+    expect(resolveAgents(['github-copilot'])).toEqual(['copilot']);
+  });
+
+  it('rejects an unknown agent with the list of valid names', () => {
+    expect(() => resolveAgents(['vscode'])).toThrow(/Unknown agent "vscode".*claude, cursor, windsurf, copilot, aider/);
+  });
+
+  it('applyAgentConfigs writes nothing when an agent name is unknown', async () => {
+    await expect(
+      applyAgentConfigs(tempRepo, { agents: ['claude', 'nope'] as never })
+    ).rejects.toThrow(/Unknown agent "nope"/);
+    expect(fs.existsSync(path.join(tempRepo, '.mcp.json'))).toBe(false);
+  });
+
+  it('applyAgentConfigs accepts the claude-code alias', async () => {
+    const result = await applyAgentConfigs(tempRepo, { agents: ['claude-code'] as never });
+    expect(result.configuredAgents).toEqual(['claude']);
+    expect(fs.existsSync(path.join(tempRepo, '.mcp.json'))).toBe(true);
   });
 
   it('generates config modifications and formatted diff preview', () => {

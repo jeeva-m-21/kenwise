@@ -63,13 +63,13 @@ Legend: ✅ works end-to-end and verified in a real repo · 🟡 partial · 🔴
 | Real MCP end-to-end | ✅ Verified 2026-12-08 with the MCP SDK client over stdio on a scratch clone: two separate sessions, report → read back in the other session → edit a file → `Outdated`; nonexistent path rejected; undescribed folder reported |
 
 ### Not started / aspirational (described in docs, not in product)
-⚪ Five-hash staleness engine in the live path (`core/src/staleness.ts` exists, unused) · ⚪ file watcher (`core/src/watcher.ts` unused) · ⚪ cold-start card generation (`core/src/generator.ts`, `bootstrap.ts` unused) · ⚪ npm publishing
+⚪ Five-hash staleness engine in the live path (`core/src/staleness.ts` exists, unused) · ⚪ file watcher (`core/src/watcher.ts` unused) · ⚪ cold-start card generation (`core/src/generator.ts`, `bootstrap.ts` unused) 
 
 ---
 
 ## 3. Prioritized next work (highest ROI first)
 
-1. **Publish to npm**: prepared, not published. `packages/kenwise` is the publishable package `kenwise` (name free on npm as of 2026-12-08): `build.mjs` compiles the workspace and bundles cli+daemon+core+schema into `dist/bin.js` with esbuild; real dependencies stay external. When installed from npm, `init` writes `npx -y kenwise mcp`. Verified by installing the packed tarball into a scratch prefix and running init → MCP report/get_map → status/doctor. **Before publishing:** add a `LICENSE` (the user decides the holder name; package.json says MIT), `npm login`, then `cd packages/kenwise && npm publish` (prepack rebuilds). After publishing, switch the README and `site/` install steps to `npx kenwise init --agent claude`. Later: consider `node:sqlite` instead of `better-sqlite3` (native build).
+1. **Publish 0.1.1**: `kenwise@0.1.0` is on npm. 0.1.1 (fixes the crash on an unknown `--agent`, accepts `claude-code`) is built and tested from a packed tarball; run `cd packages/kenwise && npm publish`. Later: consider `node:sqlite` instead of `better-sqlite3` (native build).
 2. **Performance**: every MCP read re-fingerprints the cards' files (the root card hashes the whole repo). Cache fingerprints by file mtime/size.
 3. **Wire extractors into derived data** (`packages/extractors`): `keyFiles`, `dependsOn/usedBy`, `surface.exports/routes`.
 4. Use `core/src/search.ts` (BM25) in `find_for_task` instead of word matching.
@@ -139,9 +139,10 @@ Rules that keep things working:
 | Item | Status |
 |---|---|
 | Kenwise brand (`brand/`) | done: folder + k + green status dot; colour, inverse, mono, 16px variant, favicons, wordmark, social card |
-| Website (`site/`) | done: Langfuse-inspired rebuild (Geist + Geist Mono + Archivo, Lucide sprite, real demo-repo output, interactive out-of-date demo). Verified at 1440 and mobile widths: no console errors, no overflow. **Live: https://orient-smoky.vercel.app** (deploy: `npx vercel@latest deploy --prod --yes` inside `site/`, then delete `site/.env.local` if it appears). ⚠ The live deployment still links to `github.com/jeeva-m-21/orient`; `main` links to `/kenwise`. Redeploy before the old repo is deleted. `kenwise.vercel.app` belongs to an unrelated quiz app named Kenwise, so the URL stays `orient-smoky` unless the user gets a domain |
+| Website (`site/`) | done: Langfuse-inspired rebuild (Geist + Geist Mono + Archivo, Lucide sprite, real demo-repo output, interactive out-of-date demo). Verified at 1440 and mobile widths: no console errors, no overflow. **Live: https://orient-smoky.vercel.app** (deploy: `npx vercel@latest deploy --prod --yes` inside `site/`, then delete `site/.env.local` if it appears). Redeployed 2026-12-08 with `/kenwise` links. Install steps use `npx kenwise` (2026-12-09). `kenwise.vercel.app` belongs to an unrelated quiz app named Kenwise, so the URL stays `orient-smoky` unless the user gets a domain |
 | README | done: Kenwise branding, real `status` output, install via `npm link` |
 | Repo move | done: everything pushed to `jeeva-m-21/kenwise` `main`. Topics couldn't be set (token 403); the user can set them in the GitHub UI |
-| Rename internals | done 2026-12-08 (see header). README and `site/` text updated; **site not redeployed yet** |
+| Rename internals | done 2026-12-08 (see header). README and `site/` text updated; site redeployed 2026-12-08 |
+| npm release | `kenwise@0.1.0` published 2026-12-08 (`latest`). Verified 2026-12-09: clean `npx` init (`--agent claude`) and `status` work. 2026-12-09: install docs use `npx`, unknown `--agent` crash fixed, 0.1.1 ready to publish |
 
 Update this table and §2 when you finish something. Keep entries factual: what you verified, how.
