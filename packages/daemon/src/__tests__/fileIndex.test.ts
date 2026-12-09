@@ -64,6 +64,29 @@ describe('file index (what is inside folders, below the notes)', () => {
     expect(index.search(files, 'zebra giraffe', 3)).toEqual([]);
   });
 
+  it('keeps names like tRPC whole and maps common spellings to one word', () => {
+    expect(tokenize('Which tRPC procedure?')).toContain('trpc');
+    expect(tokenize('two-factor authentication')).toEqual(['2fa', 'auth']);
+  });
+
+  it('matches longer forms of a word, and needs more than one rare word to rank first', () => {
+    fs.mkdirSync(path.join(repo, 'packages/api/v1'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'packages/api/v1/implementation.ts'), 'export const handlers = {};');
+    fs.writeFileSync(path.join(repo, 'packages/api/v1/contract.ts'), 'export const contract = {};');
+    const more = [...files, 'packages/api/v1/implementation.ts', 'packages/api/v1/contract.ts'];
+    const index = new FileIndex(repo);
+    expect(index.search(more, 'which api v1 file implements the handlers', 1)[0]?.path).toBe('packages/api/v1/implementation.ts');
+    // "team" alone is rare, but create-team matches "create" too.
+    expect(index.search(more, 'create a new team', 1)[0]?.path).toBe('packages/lib/server-only/team/create-team.ts');
+  });
+
+  it('uses words in a file body to order files that match by name, never alone', () => {
+    const index = new FileIndex(repo);
+    // Both webhook files match "webhook"; only execute-webhook-call.ts mentions a timeout, in its body.
+    expect(index.search(files, 'webhook timeout', 1)[0]?.path).toBe('packages/lib/server-only/webhooks/execute-webhook-call.ts');
+    expect(index.search(files, 'timeout', 5)).toEqual([]);
+  });
+
   it('skips noise such as node_modules', () => {
     const index = new FileIndex(repo);
     expect(index.search(files, 'noise', 5)).toEqual([]);

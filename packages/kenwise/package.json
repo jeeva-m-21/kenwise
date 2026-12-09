@@ -1,6 +1,6 @@
 {
   "name": "kenwise",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Know the code your AI wrote. Your coding agent leaves a note on every folder it touches; Kenwise checks each note against the code and flags it when it goes out of date. Local MCP server + CLI.",
   "type": "module",
   "bin": {

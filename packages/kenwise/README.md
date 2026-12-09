@@ -14,6 +14,8 @@
   <img src="https://img.shields.io/badge/network%20listeners-0-64748b" alt="0 network listeners">
 </p>
 
+<p align="center"><img src="https://raw.githubusercontent.com/jeeva-m-21/kenwise/main/docs/demo.gif" alt="A real terminal session: a coding agent in the documenso repository calls the kenwise get_map tool and answers how the repository is organized from the folder notes." width="85%"></p>
+
 Your coding agent leaves a short note on every folder it touches: what the folder is for and why it exists. Kenwise keeps those notes honest:
 
 - **Made-up paths are rejected.** If the agent describes a folder that doesn't exist, the note is refused.
@@ -59,10 +61,12 @@ src/           out of date    Application code
 
 ## Benchmarks
 
-On a 3,269-file repository with DeepSeek V4.1 Flash (Fireworks), against the same agent without Kenwise (19 tasks, 4 runs each):
-- **Overall:** 16% cheaper (95% interval −26% to −5%).
-- **Orientation questions** ("what is each package for?"): 31% cheaper.
-- **Finding one specific file:** parity. Plain grep already does that well, so the recommended instruction routes those to grep.
+On a 3,269-file repository with DeepSeek V4.1 Flash (Fireworks), against the same agent without Kenwise (17 tasks, 3 runs each):
+- **Overall:** 43% cheaper (95% interval −54% to −22%).
+- **Orientation questions** ("what is each package for?"): 51% cheaper; folder listings per question fell from 37 to 7.
+- **Finding one specific file:** 33% cheaper on average, but not significant (interval −50% to +12%).
+
+<p align="center"><img src="https://raw.githubusercontent.com/jeeva-m-21/kenwise/main/docs/benchmark.png" alt="Agent cost compared with no Kenwise: all 17 tasks −43%, orientation questions −51%, single-file lookups −33% (not significant). Tool calls per orientation question drop from 53 to 15." width="100%"></p>
 
 One repository, one model: method, limits and raw numbers are in the repository's [`bench/RESULTS.md`](https://github.com/jeeva-m-21/kenwise/blob/main/bench/RESULTS.md).
 
@@ -71,9 +75,9 @@ One repository, one model: method, limits and raw numbers are in the repository'
 | Tool | What it does |
 |---|---|
 | *(opt-in)* | `kenwise mcp --preload-map` puts the compact map in the server's MCP instructions, so the agent starts with it. Off by default: in the benchmark it didn't save anything beyond the tools and made single-file lookups about 30% more expensive |
-| `get_map` | Compact text map: each folder once, indented, with its one-line purpose; tags only notes that are out of date or missing. `path` zooms in, `depth` sets the levels |
+| `get_map` | Compact text map: each folder once, indented, with its one-line purpose; tags only notes that are out of date or missing. A folder without a note shows its file count and first few file names instead. `path` zooms in, `depth` sets the levels |
 | `get_folder` | A folder or file note with live status, plus what's inside: files with their exported names, read from the code. `paths` fetches up to 20 at once |
-| `find_for_task` | Folders whose notes match a task (SQLite FTS5), plus files ranked by name and exported symbols |
+| `find_for_task` | Folders whose notes match a task (SQLite FTS5), plus the 5 files that best match it by name, exported symbols and, more weakly, words in the file |
 | `report` | The agent describes what it created or changed (`""` or `"."` is the repository root) |
 
 ## Commands

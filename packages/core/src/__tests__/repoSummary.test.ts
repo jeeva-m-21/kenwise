@@ -28,7 +28,7 @@ describe('Repository summary (what agents and the terminal see instead of a UI)'
     ];
     const summary = summarizeRepoMap('shop', files, cards);
 
-    expect(summary.root).toEqual({ path: '', status: 'fresh', purpose: 'A shop', fileCount: 6 });
+    expect(summary.root).toMatchObject({ path: '', status: 'fresh', purpose: 'A shop', fileCount: 6 });
     const byPath = new Map(summary.folders.map((f) => [f.path, f]));
     expect(byPath.get('src/auth')?.status).toBe('fresh');
     expect(byPath.get('src/billing')?.status).toBe('outdated');
@@ -85,7 +85,9 @@ describe('Repository summary (what agents and the terminal see instead of a UI)'
 
     it('collapses a folder tree with no notes into one line', () => {
       const text = formatAgentMap(summarizeRepoMap('shop', deep, [described('', 'Fresh', 'A shop')]));
-      expect(text).toContain('vendor/ [not described, 3 subfolders]');
+      expect(text).toContain('vendor/ [not described, 3 subfolders] folders: a/, d/');
+      // A folder without a note still says what it holds.
+      expect(text).toContain('scripts/ [not described] 1 file: deploy');
       expect(text).not.toContain('  a/');
     });
 
@@ -96,7 +98,7 @@ describe('Repository summary (what agents and the terminal see instead of a UI)'
       expect(summary.folders.map((f) => f.path)).toEqual(['src/auth/providers']);
       const text = formatAgentMap(summary);
       expect(text.split('\n')[0]).toBe('src/auth/: Login and sessions');
-      expect(text).toContain('providers/ [not described, 1 subfolder]');
+      expect(text).toContain('providers/ [not described, 1 subfolder] 1 file: google; folders: oauth/');
     });
 
     it('is much smaller than the JSON summary', () => {

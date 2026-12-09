@@ -68,7 +68,7 @@ Legend: ✅ works end-to-end and verified in a real repo · 🟡 partial · 🔴
 
 ## 3. Prioritized next work (highest ROI first)
 
-1. **Publish 0.1.1**: `kenwise@0.1.0` is on npm. 0.1.1 (fixes the crash on an unknown `--agent`, accepts `claude-code`) is built and tested from a packed tarball; run `cd packages/kenwise && npm publish`. Later: consider `node:sqlite` instead of `better-sqlite3` (native build).
+1. **npm**: `kenwise@0.1.2` is the latest (map shows files of undescribed folders, better `find_for_task` file ranking). Later: consider `node:sqlite` instead of `better-sqlite3` (native build).
 2. **Performance**: every MCP read re-fingerprints the cards' files (the root card hashes the whole repo). Cache fingerprints by file mtime/size.
 3. **Wire extractors into derived data** (`packages/extractors`): `keyFiles`, `dependsOn/usedBy`, `surface.exports/routes`.
 4. Use `core/src/search.ts` (BM25) in `find_for_task` instead of word matching.
@@ -142,6 +142,6 @@ Rules that keep things working:
 | README | done: Kenwise branding, real `status` output, install via `npm link` |
 | Repo move | done: everything pushed to `jeeva-m-21/kenwise` `main`. Topics couldn't be set (token 403); the user can set them in the GitHub UI |
 | Rename internals | done 2026-12-08 (see header). README and `site/` text updated; site redeployed 2026-12-08 |
-| npm release | `kenwise@0.1.0` published 2026-12-08 (`latest`). Verified 2026-12-09: clean `npx` init (`--agent claude`) and `status` work. 2026-12-09: install docs use `npx`, unknown `--agent` crash fixed, 0.1.1 ready to publish |
+| npm release | `kenwise@0.1.0` published 2026-12-08 (`latest`). Verified 2026-12-09: clean `npx` init (`--agent claude`) and `status` work. 0.1.1 published 2026-12-09; 0.1.2 published 2026-12-10 (benchmark round 3: −43% overall) |
 
 Update this table and §2 when you finish something. Keep entries factual: what you verified, how.

@@ -109,7 +109,7 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
   const server = new McpServer(
     {
       name: 'kenwise',
-      version: '0.1.1'
+      version: '0.1.2'
     },
     instructions ? { instructions } : undefined
   );

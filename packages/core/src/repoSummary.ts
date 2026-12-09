@@ -17,6 +17,10 @@ export interface FolderSummary {
   fileCount: number;
   /** Folders below this one that the depth limit left out. */
   hiddenFolders?: number;
+  /** Names of the files directly inside, so a folder without a note still says what it holds. */
+  files?: string[];
+  /** Names of the folders directly inside. */
+  subfolders?: string[];
 }
 
 export interface RepoSummary {
@@ -76,7 +80,17 @@ export function summarizeRepoMap(
     const card = cardByPath.get(node.path);
     const status = statusOf(card);
     const purpose = card?.authored.purpose.trim();
-    return { path: node.path, status, ...(purpose ? { purpose } : {}), fileCount: node.fileCount ?? 0 };
+    const kids = node.children ?? [];
+    const files = kids.filter((c) => !c.isFolder).map((c) => c.name).sort();
+    const subfolders = kids.filter((c) => c.isFolder).map((c) => c.name).sort();
+    return {
+      path: node.path,
+      status,
+      ...(purpose ? { purpose } : {}),
+      fileCount: node.fileCount ?? 0,
+      ...(files.length ? { files } : {}),
+      ...(subfolders.length ? { subfolders } : {})
+    };
   };
 
   const folders: FolderSummary[] = [];
@@ -157,6 +171,18 @@ const TAG: Record<FolderStatus, string> = {
   unknown: ' [cannot check]'
 };
 
+const PEEK_NAMES = 6;
+
+/** What a folder without a note holds, from its file and folder names: "12 files: a, b, c, …". */
+function peek(f: FolderSummary, showFolders: boolean): string {
+  const list = (names: string[]) => names.slice(0, PEEK_NAMES).join(', ') + (names.length > PEEK_NAMES ? ', …' : '');
+  const stems = [...new Set((f.files ?? []).map((n) => n.replace(/(\.(test|spec|d|types|handler))?\.[a-z]+$/i, '')))];
+  const parts: string[] = [];
+  if (stems.length) parts.push(`${f.files!.length} file${f.files!.length === 1 ? '' : 's'}: ${list(stems)}`);
+  if (showFolders && f.subfolders?.length) parts.push(`folders: ${list(f.subfolders.map((n) => n + '/'))}`);
+  return parts.length ? ` ${parts.join('; ')}` : '';
+}
+
 /**
  * Compact text map for coding agents (what get_map returns). Every folder appears
  * once, indented under its parent, with its purpose; a tag only when its note is
@@ -189,7 +215,7 @@ export function formatAgentMap(summary: RepoSummary): string {
     const below = under(f.path);
     const hiddenBelow = below.length + below.reduce((s, d) => s + (d.hiddenFolders ?? 0), 0) + (f.hiddenFolders ?? 0);
     if (f.status === 'undescribed' && below.every((d) => d.status === 'undescribed')) {
-      lines.push(`${indent}${name} [not described${hiddenBelow ? `, ${hiddenBelow} subfolder${hiddenBelow === 1 ? '' : 's'}` : ''}]`);
+      lines.push(`${indent}${name} [not described${hiddenBelow ? `, ${hiddenBelow} subfolder${hiddenBelow === 1 ? '' : 's'}` : ''}]${peek(f, hiddenBelow > 0)}`);
       skipUnder = f.path;
       continue;
     }
@@ -201,7 +227,8 @@ export function formatAgentMap(summary: RepoSummary): string {
     }
     const hidden = f.hiddenFolders ? ` +${f.hiddenFolders}` : '';
     if (hidden) anyHidden = true;
-    lines.push(`${indent}${name}${f.purpose ? `  ${f.purpose}` : ''}${TAG[f.status]}${hidden}`);
+    const look = f.status === 'undescribed' || f.status === 'empty' ? peek(f, false) : '';
+    lines.push(`${indent}${name}${f.purpose ? `  ${f.purpose}` : ''}${TAG[f.status]}${look}${hidden}`);
   }
 
   const attention = summary.needsAttention.filter((f) => f.status !== 'undescribed');

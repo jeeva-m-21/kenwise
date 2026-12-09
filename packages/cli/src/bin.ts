@@ -22,7 +22,7 @@ const program = new Command();
 program
   .name('kenwise')
   .description('Know the code your AI wrote: your coding agent describes each folder as it works; Kenwise keeps those notes honest')
-  .version('0.1.1');
+  .version('0.1.2');
 
 program
   .command('status')

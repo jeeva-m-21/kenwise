@@ -11,7 +11,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/node-%3E%3D20.11-brightgreen.svg" alt="Node.js >= 20.11">
   <img src="https://img.shields.io/badge/MCP-stdio%20%C2%B7%204%20tools-0ea5e9" alt="MCP stdio 4 tools">
-  <img src="https://img.shields.io/badge/tests-201%20passing-16a34a" alt="201 tests passing">
+  <img src="https://img.shields.io/badge/tests-204%20passing-16a34a" alt="204 tests passing">
   <img src="https://img.shields.io/badge/network%20listeners-0-64748b" alt="0 network listeners">
 </p>
 
@@ -96,22 +96,21 @@ After changing code, call report describing each folder you created or changed.
 
 ## Benchmarks
 
-Measured with [`bench/fw.mjs`](bench/README.md): a small agent loop on the Fireworks API (DeepSeek V4.1 Flash) with the same file tools (`list_dir`, `glob`, `grep`, `read_file`) and the same project instructions in every condition. The Kenwise condition adds the real `kenwise mcp` tools and the recommended instruction. The fixture is [documenso](https://github.com/documenso/documenso) at `bcd8407` (3,269 files, 105 folder notes), with 19 tasks graded automatically, 4 runs each. Cost comes from the API's billed token counts. Full method, per-task numbers and limits: [`bench/RESULTS.md`](bench/RESULTS.md).
+Measured with [`bench/fw.mjs`](bench/README.md): a small agent loop on the Fireworks API (DeepSeek V4.1 Flash) with the same file tools (`list_dir`, `glob`, `grep`, `read_file`) and the same project instructions in every condition. The Kenwise condition adds the real `kenwise mcp` tools and the recommended instruction. The fixture is [documenso](https://github.com/documenso/documenso) at `bcd8407` (3,269 files, 105 folder notes), with 17 tasks graded automatically, 3 runs each. Cost comes from the API's billed token counts. Full method, per-task numbers and limits: [`bench/RESULTS.md`](bench/RESULTS.md).
 
-<p align="center"><img src="docs/benchmark.png" alt="Left: agent cost compared with no Kenwise, all 19 tasks −16% (95% interval −26% to −5%), 6 orientation questions −31% (−40% to −23%), 11 single-file lookups −1% (−14% to +18%). Right: tool calls per orientation question drop from 48 to 29: list_dir 30.2 to 19.5, read_file 12.6 to 4.6, glob and grep 5.3 to 2.5, plus 2.4 Kenwise calls." width="100%"></p>
+<p align="center"><img src="docs/benchmark.png" alt="Left: agent cost compared with no Kenwise, all 17 tasks −43% (95% interval −54% to −22%), 6 orientation questions −51% (−61% to −26%), 11 single-file lookups −33% (−50% to +12%). Right: tool calls per orientation question drop from 53 to 15: list_dir 36.6 to 6.6, read_file 12.6 to 4.9, glob and grep 4.1 to 1.8, plus 1.9 Kenwise calls." width="100%"></p>
 
 | Cost vs. the same agent without Kenwise | Result (95% interval) |
 |---|---|
-| **All 19 tasks** | **−16%** (−26% to −5%) |
-| 6 orientation questions ("what is each package for?") | **−31%** (−40% to −23%) |
-| 11 single-file lookups ("which file sends the webhook?") | −1% (−14% to +18%), parity |
-| 2 sessions of 6 questions in one conversation | −19% and +1% |
-| Correct answers | 75/76 (no Kenwise: 76/76) |
+| **All 17 tasks** | **−43%** (−54% to −22%) |
+| 6 orientation questions ("what is each package for?") | **−51%** (−61% to −26%) |
+| 11 single-file lookups ("which file sends the webhook?") | −33% (−50% to +12%), not significant |
+| Correct answers | 51/51 (no Kenwise: 50/51) |
 
-- **Where it helps:** orientation. The map and folder notes replace a crawl through folders and files.
-- **Where it doesn't:** finding one specific file, which grep already does in a few calls. The recommended instruction therefore sends agents to grep for those.
-- **Measured and turned off:** preloading the map at session start (`--preload-map`). It saved nothing extra on orientation and made lookups 30% more expensive.
-- **Limits:** one repository, one model, 4 runs per task. `kenwise@0.1.0` was 45% *more* expensive than no Kenwise (see the history in RESULTS.md).
+- **Where it helps:** orientation. The map now shows what is inside folders that have no note yet, so agents stop listing folders one by one: `list_dir` calls per question fell from 36.6 to 6.6.
+- **Lookups:** likely cheaper, not proven. Most of the gain comes from one question where the agent without Kenwise searched for a long time; without that question it is −21%, and the interval still includes zero.
+- **Measured and turned off:** preloading the map at session start (`--preload-map`). In the previous round it saved nothing extra on orientation and made lookups 30% more expensive.
+- **Limits:** one repository, one model, 3 runs per task; the two multi-question sessions from the previous round were not re-run. The previous round, before the map showed folder contents, measured −16% overall. `kenwise@0.1.0` was 45% *more* expensive than no Kenwise (history in RESULTS.md).
 
 MCP payload (`bench/micro.mjs`, estimated at 4 characters per token):
 
@@ -125,9 +124,9 @@ MCP payload (`bench/micro.mjs`, estimated at 4 characters per token):
 | Tool | What it does |
 |---|---|
 | *(opt-in)* | `kenwise mcp --preload-map` puts the compact map in the server's MCP instructions, so the agent starts with it. Off by default: in the benchmark it didn't save anything beyond the tools and made single-file lookups about 30% more expensive |
-| `get_map` | Compact text map: each folder once, indented, with its one-line purpose; tags only notes that are out of date or missing. `path` zooms in, `depth` sets the levels |
+| `get_map` | Compact text map: each folder once, indented, with its one-line purpose; tags only notes that are out of date or missing. A folder without a note shows its file count and first few file names instead. `path` zooms in, `depth` sets the levels |
 | `get_folder` | A folder or file note with live status, plus what's inside: files with their exported names, read from the code. `paths` fetches up to 20 at once |
-| `find_for_task` | Folders whose notes match a task (SQLite FTS5), plus files ranked by name and exported symbols |
+| `find_for_task` | Folders whose notes match a task (SQLite FTS5), plus the 5 files that best match it by name, exported symbols and, more weakly, words in the file |
 | `report` | The agent describes what it created or changed (`""` or `"."` is the repository root) |
 
 ## Commands
@@ -170,7 +169,7 @@ Pull requests are welcome. Changes in `core`/`daemon`/`cli` follow TDD (tests in
 ```bash
 corepack pnpm install
 corepack pnpm build     # TypeScript build of all packages
-corepack pnpm test      # vitest (201 tests across 31 files)
+corepack pnpm test      # vitest (204 tests across 31 files)
 corepack pnpm lint
 ```
 
