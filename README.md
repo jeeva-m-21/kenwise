@@ -24,6 +24,9 @@
   <a href="AGENTS.md">Status board</a>
 </p>
 
+<p align="center"><img src="docs/demo.gif" alt="A real terminal session: the omp coding agent (DeepSeek V4.1 Flash) in the documenso repository connects to the kenwise MCP server, calls get_map, and answers how the repository is organized in five bullets from the folder notes." width="85%"></p>
+<p align="center"><sub>Real session, recorded in a terminal: <code>omp</code> with DeepSeek V4.1 Flash on documenso. Waits for the model are shortened; nothing else is edited.</sub></p>
+
 ---
 
 When an AI coding agent writes most of your code, you lose track of what's in your own repository and why. Kenwise has the agent leave a short note on every folder it touches (what the folder is for and why it exists) and keeps those notes honest:
