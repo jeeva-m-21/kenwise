@@ -9,6 +9,7 @@ import {
   runCiCheck
 } from '../commands.js';
 import { execSync } from 'node:child_process';
+import { generateAgentConfig } from '../adapters.js';
 import { openDatabase, initDatabase, upsertCardRecord, type OrientDatabase } from '@kenwise/core';
 import { nextjsGoldenCard } from '@kenwise/fixtures';
 
@@ -56,6 +57,20 @@ describe('CLI Commands & Diagnostics (SPRINT-4.5)', () => {
     fs.writeFileSync(path.join(tempRepo, '.mcp.json'), JSON.stringify({ mcpServers: { orient: {} } }));
     const legacy = await runDoctor({ repoRoot: tempRepo });
     expect(legacy.checks.find((c) => c.name === 'agent_config')?.status).toBe('pass');
+  });
+
+  it('doctor finds the MCP config that init writes, for every agent that has one', async () => {
+    for (const agent of ['claude', 'cursor', 'windsurf', 'copilot'] as const) {
+      const mod = generateAgentConfig(agent, tempRepo);
+      if (!mod.relPath.endsWith('.json')) continue;
+      fs.mkdirSync(path.dirname(mod.absPath), { recursive: true });
+      fs.writeFileSync(mod.absPath, mod.content);
+      const report = await runDoctor({ repoRoot: tempRepo });
+      const check = report.checks.find((c) => c.name === 'agent_config');
+      expect({ agent, status: check?.status }).toEqual({ agent, status: 'pass' });
+      expect(check?.message).toContain(mod.relPath);
+      fs.rmSync(mod.absPath);
+    }
   });
 
   it('fails doctor outside a git repository', async () => {

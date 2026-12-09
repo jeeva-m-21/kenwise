@@ -47,6 +47,7 @@ export async function getRepoStatus(
 const AGENT_CONFIG_FILES = [
   '.mcp.json',
   '.cursor/mcp.json',
+  '.windsurf/mcp_config.json', // what `kenwise init` writes for Windsurf
   '.windsurf/mcp.json',
   '.vscode/mcp.json',
   '.codeium/windsurf/mcp_config.json'

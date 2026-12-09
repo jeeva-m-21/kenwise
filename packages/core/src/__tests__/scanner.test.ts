@@ -84,7 +84,7 @@ describe('Git Tree Scanner & Noise Classifier (SPRINT-1.1)', () => {
       expect(scan.files.size).toBeGreaterThan(5);
       expect(scan.durationMs).toBeLessThan(1000);
       expect(scan.files.has('package.json')).toBe(true);
-      expect(scan.files.has('ARCHITECTURE.md')).toBe(true);
+      expect(scan.files.has('README.md')).toBe(true);
     });
   });
 });

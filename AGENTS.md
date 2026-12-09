@@ -1,9 +1,8 @@
 # AGENTS.md: Kenwise (formerly Orient) status board and working guide
 
 > Read this first. It is the **source of truth for what actually works today**.
-> `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `backlog.md` and `gemini.md` describe the
-> intended design; many items there are marked done but were never wired into the running product.
-> When they disagree with this file, trust this file and the code.
+> The original Orient design docs (PRD, architecture, web UI design, backlog) are in `docs/history/`.
+> They describe a design that was cut back; when they disagree with this file, trust this file and the code.
 >
 > Last updated: 2026-12-08 · Branch: `main` · Repo is **public**: `jeeva-m-21/kenwise` (moved from `jeeva-m-21/orient`, which will be deleted).
 >
@@ -11,7 +10,7 @@
 >
 > **Agent-only since 2026-12-08:** the web UI (`packages/web`) and the HTTP server (`daemon/src/lifecycle.ts`, Fastify, SSE) were removed at the user's request. Kenwise is the CLI (`kenwise`, alias `orient`) plus the MCP server. The UI is in git history (commit `36791bf` and earlier) if it is ever wanted back.
 >
-> New session? Read `HANDOFF.md` for the latest session's state and open items, then this file.
+> New session? If a local `HANDOFF.md` exists (gitignored), read it for the latest session's state, then this file.
 
 ---
 
@@ -139,7 +138,7 @@ Rules that keep things working:
 | Item | Status |
 |---|---|
 | Kenwise brand (`brand/`) | done: folder + k + green status dot; colour, inverse, mono, 16px variant, favicons, wordmark, social card |
-| Website (`site/`) | done: Langfuse-inspired rebuild (Geist + Geist Mono + Archivo, Lucide sprite, real demo-repo output, interactive out-of-date demo). Verified at 1440 and mobile widths: no console errors, no overflow. **Live: https://orient-smoky.vercel.app** (deploy: `npx vercel@latest deploy --prod --yes` inside `site/`, then delete `site/.env.local` if it appears). Redeployed 2026-12-08 with `/kenwise` links. Install steps use `npx kenwise` (2026-12-09). `kenwise.vercel.app` belongs to an unrelated quiz app named Kenwise, so the URL stays `orient-smoky` unless the user gets a domain |
+| Website (`site/`) | done: Langfuse-inspired rebuild (Geist + Geist Mono + Archivo, Lucide sprite, real demo-repo output, interactive out-of-date demo). Verified at 1440 and mobile widths: no console errors, no overflow. **Live: https://kenwise.jeeva.website** (deploy: `npx vercel@latest deploy --prod --yes` inside `site/`, then delete `site/.env.local` if it appears). Redeployed 2026-12-08 with `/kenwise` links. Install steps use `npx kenwise` (2026-12-09). |
 | README | done: Kenwise branding, real `status` output, install via `npm link` |
 | Repo move | done: everything pushed to `jeeva-m-21/kenwise` `main`. Topics couldn't be set (token 403); the user can set them in the GitHub UI |
 | Rename internals | done 2026-12-08 (see header). README and `site/` text updated; site redeployed 2026-12-08 |

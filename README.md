@@ -11,12 +11,12 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/node-%3E%3D20.11-brightgreen.svg" alt="Node.js >= 20.11">
   <img src="https://img.shields.io/badge/MCP-stdio%20%C2%B7%204%20tools-0ea5e9" alt="MCP stdio 4 tools">
-  <img src="https://img.shields.io/badge/tests-200%20passing-16a34a" alt="200 tests passing">
+  <img src="https://img.shields.io/badge/tests-201%20passing-16a34a" alt="201 tests passing">
   <img src="https://img.shields.io/badge/network%20listeners-0-64748b" alt="0 network listeners">
 </p>
 
 <p align="center">
-  <a href="https://orient-smoky.vercel.app">Website</a> ·
+  <a href="https://kenwise.jeeva.website">Website</a> ·
   <a href="#install">Install</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#mcp-tools">MCP tools</a> ·
@@ -167,7 +167,7 @@ Pull requests are welcome. Changes in `core`/`daemon`/`cli` follow TDD (tests in
 ```bash
 corepack pnpm install
 corepack pnpm build     # TypeScript build of all packages
-corepack pnpm test      # vitest (200 tests across 31 files)
+corepack pnpm test      # vitest (201 tests across 31 files)
 corepack pnpm lint
 ```
 
