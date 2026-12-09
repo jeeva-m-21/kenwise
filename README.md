@@ -7,9 +7,20 @@
 <p align="center"><b>Know the code your AI wrote.</b></p>
 
 <p align="center">
+  <a href="https://www.npmjs.com/package/kenwise"><img src="https://img.shields.io/npm/v/kenwise?color=16a34a&label=npm" alt="npm version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D20.11-brightgreen.svg" alt="Node.js >= 20.11">
+  <img src="https://img.shields.io/badge/MCP-stdio%20%C2%B7%204%20tools-0ea5e9" alt="MCP stdio 4 tools">
+  <img src="https://img.shields.io/badge/tests-184%20passing-16a34a" alt="184 tests passing">
+  <img src="https://img.shields.io/badge/network%20listeners-0-64748b" alt="0 network listeners">
+</p>
+
+<p align="center">
   <a href="https://orient-smoky.vercel.app">Website</a> ·
   <a href="#install">Install</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
   <a href="#mcp-tools">MCP tools</a> ·
+  <a href="#commands">Commands</a> ·
   <a href="AGENTS.md">Status board</a>
 </p>
 
@@ -18,10 +29,9 @@
 When an AI coding agent writes most of your code, you lose track of what's in your own repository and why. Kenwise has the agent leave a short note on every folder it touches (what the folder is for and why it exists) and keeps those notes honest:
 
 - **Made-up paths are rejected.** If the agent describes a folder that doesn't exist, the note is refused, with the reason.
-- **Notes go out of date with the code.** Kenwise keeps a fingerprint of the files under each note. When they change, the note is reported as **out of date** instead of being trusted.
+- **Notes go out of date with the code.** Kenwise keeps a content fingerprint of the files under each note. When they change, the note is reported as **out of date** instead of being trusted.
 - **Missing stays missing.** A folder nobody described is shown as *not described*. Kenwise never writes a description itself.
-
-Everything runs on your machine: no server, no account, no network listener. Notes are JSON files in your repo (`.kenwise/cards/`), so they're reviewed and versioned with the code.
+- **Zero network surface.** Everything runs locally over stdio. Notes live in `.kenwise/cards/*.json` inside your repo, reviewed and versioned with git.
 
 ## How it works
 
@@ -70,26 +80,47 @@ npx kenwise doctor                 # checks Node, git, the repo, and the agent c
 
 `init` points your agent at `npx -y kenwise mcp`, so there's nothing to install globally. Other agents: `cursor`, `windsurf`, `copilot`, `aider` (only Claude Code is tested end to end).
 
-Restart Claude Code in that repo and approve the server when it asks. To make your agent use Kenwise every time, add this to `CLAUDE.md`:
+Restart Claude Code in that repo and approve the server when it asks. To make your agent use Kenwise every time, add this to `CLAUDE.md` (or `AGENTS.md`):
 
 ```markdown
-Before working in this repo, call the kenwise get_map tool.
+Before searching files in this repo, always start by calling a kenwise tool: call get_map for architecture/folder questions, or find_for_task for specific file/feature questions.
 After changing code, call report describing each folder you created or changed.
 ```
 
 `npx kenwise remove` restores your agent config exactly as it was.
 
+## Benchmarks
+
+Measured with the local harness in [`bench/`](bench/README.md) using `omp` (`pi`) + `fireworks/deepseek-v4.1-flash-1017` (`--thinking low`, `read`/`grep`/`glob` tools enabled in both conditions):
+
+### Token & cost A/B vs. no Kenwise (`baseline`)
+
+| Benchmark | Correct | Total Cost | Uncached Input Tokens | Median Input / Task |
+|---|---|---:|---:|---:|
+| **Documenso** (`3,269` files, 13 tasks) — Baseline | 13/13 | `$0.05541` | `125,535` | `8,471` |
+| **Documenso** (`3,269` files, 13 tasks) — Kenwise | 13/13 | **`$0.05267`** (**-4.9%**) | **`109,573`** (**-12.7%**) | **`5,648`** (**-33.3%**) |
+| **Focusly** (`257` files, 4 tasks) — Baseline | 4/4 | `$0.01299` | `30,766` | — |
+| **Focusly** (`257` files, 4 tasks) — Kenwise | 4/4 | **`$0.00577`** (**-55.6%**) | **`9,399`** (**-69.5%**) | — |
+
+On Documenso, the largest savings come on architecture/orientation tasks (`$0.01293` vs `$0.01997`, **-35.3%** cost and **-50.3%** uncached input tokens); for single-file lookups where `glob`/`grep` matches on the first try, raw search remains competitive (`$0.03974` vs `$0.03544`).
+
+### MCP payload compaction (`bench/micro.mjs` on Documenso, 105 cards)
+
+| Metric | `kenwise@0.1.0` (8 tools, JSON) | Current (4 tools, compact text) | Reduction |
+|---|---:|---:|---:|
+| Tool schema tokens (est.) | `995` | **`589`** | **-40.8%** |
+| `get_map({})` response (est.) | `4,407` | **`631`** | **-85.7%** |
+| `get_folder` response (est.) | `114` | **`63`** | **-44.7%** |
+| `find_for_task` response (est.) | `100` | **`70`** | **-30.0%** |
+
 ## MCP tools
 
 | Tool | What it does |
 |---|---|
-| `get_map` | Every folder: up to date, out of date, empty or not described, its purpose, and what needs attention |
-| `get_folder`, `get_file` | One path's note with live status, or "not described" with a hint |
-| `report` | The agent describes what it created or changed |
-| `get_overview` | The note for the repository as a whole |
-| `find_for_task` | Notes whose words match a task description |
-| `get_conventions` | Conventions recorded for an area |
-| `get_impact` | Reverse dependencies for a path (only when import data exists) |
+| `get_map` | Compact text map: each folder once, indented, with its one-line purpose; tags only notes that are out of date or missing, collapses dotfolders at root, and defaults to 2 levels (`path` zooms in, `depth` 1–6) |
+| `get_folder` | The note for one folder or file, with live status, or `"not described"` with a hint |
+| `find_for_task` | Porter-stemmed SQLite FTS5 BM25 search across folder notes |
+| `report` | The agent describes what it created or changed (`""` or `"."` is the repository root) |
 
 ## Commands
 
@@ -110,30 +141,42 @@ After changing code, call report describing each folder you created or changed.
 | Claude Code | Tested end to end |
 | Cursor, Windsurf, GitHub Copilot, Aider | `init --agent <name>` writes their config; not yet tested with the real tools |
 
+## Security & Noise Filtering
+
+- **Path safety:** `report` validates every path against the workspace root (`validateSafePath`) and rejects traversal (`../`), null bytes, and nonexistent paths.
+- **Secret exclusion:** `.env*` (except `.example`/`.sample`/`.template`), `.pem`, `.key`, `id_rsa`, `id_ed25519`, `id_ecdsa`, `.pfx`, `.pkcs12`, `credentials.json`, `.git/config`, and `.secret` are filtered out by `isBlacklistedPath`.
+- **Noise exclusion:** `.gitignore` rules plus `node_modules`, `dist`/`build`/`.next`, caches, and lockfiles are excluded from scanning and fingerprinting.
+- **No network listener:** `kenwise mcp` communicates strictly over stdio.
+
 ## Not done yet
 
-- Notes don't include dependencies, routes or key files yet (extractors exist in `packages/extractors` but aren't connected).
+- Notes don't include extracted dependencies, routes, or key files yet (extractors exist in `packages/extractors` but aren't wired into `report` yet).
+- Fingerprint caching by file `mtime`/size (`get_map` currently hashes tracked files on each read).
 
-See [`AGENTS.md`](AGENTS.md) for the full status board and next work.
+See [`AGENTS.md`](AGENTS.md) for the full status board and roadmap.
 
-## Development
+## Contributing & Development
+
+Pull requests are welcome. Changes in `core`/`daemon`/`cli` follow TDD (tests in `packages/*/src/__tests__/`).
 
 ```bash
 corepack pnpm install
 corepack pnpm build     # TypeScript build of all packages
-corepack pnpm test      # vitest
+corepack pnpm test      # vitest (184 tests across 30 files)
 corepack pnpm lint
 ```
 
 | Path | Role |
 |---|---|
-| `packages/cli` | The `kenwise` command |
-| `packages/daemon` | The MCP server |
-| `packages/core` | Repo scanning, freshness checks, note storage, report validation, the repo summary |
-| `packages/schema` | Zod schemas for notes and agent reports |
-| `packages/extractors` | TS/Python analysis (not wired in yet) |
-| `site/` | The website (static, deployed on Vercel) |
-| `brand/` | Icon, favicon, wordmark and social card |
+| `packages/cli` | The `kenwise` command (`orient` alias) |
+| `packages/daemon` | The stdio MCP server |
+| `packages/core` | Repo scanning, freshness checks, note storage, FTS5 search, report validation, repo summary |
+| `packages/schema` | Zod schemas for notes, agent reports, and path security |
+| `packages/extractors` | TS/Python AST & graph analysis (not wired in yet) |
+| `packages/kenwise` | Bundled npm package (`kenwise`) |
+| `bench/` | Token & cost A/B benchmark harness (`omp` / `claude`) |
+| `site/` | The static website (deployed on Vercel) |
+| `brand/` | Icon, favicon, wordmark, and social card |
 
 ## License
 

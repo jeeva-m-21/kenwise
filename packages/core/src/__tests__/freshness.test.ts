@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execSync } from 'node:child_process';
 import { createSkeletonCard } from '../repoMap.js';
-import { computeCardFreshness, fingerprintPath } from '../freshness.js';
+import { computeCardFreshness, fingerprintPath, fingerprintPaths } from '../freshness.js';
 
 describe('Card freshness from git changes since the card anchor', () => {
   let repo: string;
@@ -66,5 +66,15 @@ describe('Card freshness from git changes since the card anchor', () => {
     fs.writeFileSync(path.join(repo, 'src', 'auth', 'jwt.ts'), 'human edit\n');
     const [afterEdit] = await computeCardFreshness(repo, [reported]);
     expect(afterEdit!.state).toBe('Outdated');
+  });
+
+  it('fingerprints many paths in one pass with the same result as one at a time', async () => {
+    fs.writeFileSync(path.join(repo, 'src', 'auth', 'untracked.ts'), 'u\n');
+    fs.writeFileSync(path.join(repo, 'src', 'authz.ts'), 'not under src/auth\n');
+    const paths = ['', 'src', 'src/auth', 'src/billing', 'src/billing/stripe.ts', 'src/missing'];
+    const many = await fingerprintPaths(repo, paths);
+    for (const p of paths) {
+      expect(many.get(p), p).toBe(await fingerprintPath(repo, p));
+    }
   });
 });

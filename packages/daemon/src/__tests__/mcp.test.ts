@@ -54,17 +54,17 @@ describe('Model Context Protocol (MCP) Tools (SPRINT-4.4)', () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it('provides get_overview returning compact repo-level card and stack details', async () => {
-    const mcp = createOrientMcpServer({
-      orientDb,
-      repoRoot: tempDir
-    });
+  it('exposes only the tools an agent needs, so their definitions stay cheap in every request', async () => {
+    const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+    for (const gone of ['get_overview', 'get_conventions', 'get_impact', 'get_file']) {
+      await expect(mcp.executeTool(gone, {})).rejects.toThrow(/Unknown MCP tool/);
+    }
+  });
 
-    const result = await mcp.executeTool('get_overview', {});
-    expect(result.isError).toBeFalsy();
-    const content = JSON.parse(result.content[0]?.text || '{}');
-    expect(content.purpose).toBe('Next.js App Router e-commerce application');
-    expect(content.conventions).toContain('Server components by default');
+  it('get_folder includes conventions recorded on the note', async () => {
+    const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+    const content = JSON.parse((await mcp.executeTool('get_folder', { path: 'app/api/auth/' })).content[0]?.text || '{}');
+    expect(content.conventions).toContain('Verify JWT token on every route');
   });
 
   it('provides get_folder returning folder-level card with staleness status', async () => {
@@ -94,18 +94,10 @@ describe('Model Context Protocol (MCP) Tools (SPRINT-4.4)', () => {
     const content = JSON.parse(result.content[0]?.text || '{}');
     expect(content.matches.length).toBeGreaterThan(0);
     expect(content.matches[0]?.path).toBe('app/api/auth');
-  });
 
-  it('provides get_conventions retrieving area-specific coding conventions', async () => {
-    const mcp = createOrientMcpServer({
-      orientDb,
-      repoRoot: tempDir
-    });
-
-    const result = await mcp.executeTool('get_conventions', { area: 'app/api' });
-    expect(result.isError).toBeFalsy();
-    const content = JSON.parse(result.content[0]?.text || '{}');
-    expect(content.conventions).toContain('Verify JWT token on every route');
+    const stemmed = await mcp.executeTool('find_for_task', { text: 'authenticating sessions' });
+    const stemmedContent = JSON.parse(stemmed.content[0]?.text || '{}');
+    expect(stemmedContent.matches[0]?.path).toBe('app/api/auth');
   });
 
   it('provides report tool allowing agents to submit verified updates through hard-gate validation', async () => {
@@ -236,17 +228,43 @@ describe('Model Context Protocol (MCP) Tools (SPRINT-4.4)', () => {
       expect(body.hint).toMatch(/report/);
     });
 
-    it('get_map lists folders with their status and what needs attention', async () => {
+    it('get_map lists each folder with its purpose, tags notes that need a look, and can zoom into a folder', async () => {
       const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
       await report(mcp, 'src/billing', 'Takes payments');
       fs.writeFileSync(path.join(tempDir, 'src', 'billing', 'checkout.ts'), 'export const a = 3;');
 
-      const map = JSON.parse((await mcp.executeTool('get_map', {})).content[0]?.text || '{}');
-      const byPath = new Map(map.folders.map((f: { path: string; status: string }) => [f.path, f.status]));
-      expect(byPath.get('src/billing')).toBe('outdated');
-      expect(byPath.get('src/search')).toBe('undescribed');
-      expect(map.needsAttention[0].path).toBe('src/billing');
-      expect(map.counts.outdated).toBe(1);
+      const map = (await mcp.executeTool('get_map', {})).content[0]?.text || '';
+      expect(map).toContain('  billing/  Takes payments [out of date]');
+      expect(map).toContain('  search/ [not described]');
+      expect(map).toContain('Needs a look: src/billing/ (out of date)');
+      expect(() => JSON.parse(map)).toThrow(); // plain text, not pretty-printed JSON
+
+      const sub = (await mcp.executeTool('get_map', { path: 'src/billing' })).content[0]?.text || '';
+      expect(sub.split('\n')[0]).toBe('src/billing/: Takes payments [out of date]');
+      expect(sub).not.toContain('search');
+      expect((await mcp.executeTool('get_map', { path: 'nope' })).isError).toBe(true);
+    });
+
+    it('defaults get_map at root to 2 levels so large repos stay compact', async () => {
+      fs.mkdirSync(path.join(tempDir, 'src', 'billing', 'providers'), { recursive: true });
+      fs.writeFileSync(path.join(tempDir, 'src', 'billing', 'providers', 'stripe.ts'), 'export const s = 1;');
+      const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+      await report(mcp, 'src/billing', 'Takes payments');
+      await report(mcp, 'src/billing/providers', 'Payment gateways');
+
+      const rootMap = (await mcp.executeTool('get_map', {})).content[0]?.text || '';
+      expect(rootMap).toContain('  billing/  Takes payments +1');
+      expect(rootMap).not.toContain('    providers/');
+
+      const zoomed = (await mcp.executeTool('get_map', { path: 'src/billing' })).content[0]?.text || '';
+      expect(zoomed).toContain('providers/  Payment gateways');
+    });
+
+    it('get_folder also answers for a single file', async () => {
+      const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+      const body = JSON.parse((await mcp.executeTool('get_folder', { path: 'src/search/index.ts' })).content[0]?.text || '{}');
+      expect(body.status).toBe('undescribed');
+      expect(body.hint).toMatch(/file/);
     });
 
     it.each(['.', '', './'])('lets the agent describe the repository root with path %j', async (rootPath) => {
@@ -254,11 +272,8 @@ describe('Model Context Protocol (MCP) Tools (SPRINT-4.4)', () => {
       const result = await report(mcp, rootPath, 'Online store');
       expect(result.isError).toBeFalsy();
 
-      const map = JSON.parse((await mcp.executeTool('get_map', {})).content[0]?.text || '{}');
-      expect(map.root.purpose).toBe('Online store');
-      expect(map.root.status).toBe('fresh');
-      const overview = JSON.parse((await mcp.executeTool('get_overview', {})).content[0]?.text || '{}');
-      expect(JSON.stringify(overview)).toContain('Online store');
+      const map = (await mcp.executeTool('get_map', {})).content[0]?.text || '';
+      expect(map.split('\n')[0]).toMatch(/: Online store$/);
       // The root note is stored once, not once per spelling of the root path
       expect(fs.readdirSync(path.join(tempDir, '.kenwise', 'cards')).filter((f) => f.endsWith('.json'))).toEqual(['_root.json']);
     });

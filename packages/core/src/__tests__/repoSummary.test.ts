@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Card } from '@kenwise/schema';
 import { createSkeletonCard } from '../repoMap.js';
-import { summarizeRepoMap, formatRepoSummary } from '../repoSummary.js';
+import { summarizeRepoMap, formatRepoSummary, formatAgentMap } from '../repoSummary.js';
 
 describe('Repository summary (what agents and the terminal see instead of a UI)', () => {
   const files = [
@@ -53,4 +53,82 @@ describe('Repository summary (what agents and the terminal see instead of a UI)'
     expect(text).toContain('out of date');
     expect(text).toContain('not described');
   });
+
+  describe('compact map for agents', () => {
+    const deep = [
+      ...files,
+      'src/auth/providers/google.ts',
+      'src/auth/providers/oauth/pkce.ts',
+      'vendor/a/b/c.ts',
+      'vendor/d/e.ts'
+    ];
+
+    it('lists each folder once, indented, with its purpose and a tag only when it is not up to date', () => {
+      const cards = [
+        described('', 'Fresh', 'A shop'),
+        described('src', 'Fresh', 'Application code'),
+        described('src/auth', 'Fresh', 'Login and sessions'),
+        described('src/billing', 'Outdated', 'Checkout')
+      ];
+      const text = formatAgentMap(summarizeRepoMap('shop', deep, cards, { maxDepth: 2 }));
+      const lines = text.split('\n');
+      expect(lines[0]).toBe('shop: A shop');
+      expect(lines).toContain('src/  Application code');
+      expect(lines).toContain('  auth/  Login and sessions +2');
+      expect(lines).toContain('  billing/  Checkout [out of date]');
+      expect(text).not.toContain('up to date]');
+      // each folder appears once: no second copy in a needs-attention list
+      expect(text.match(/billing/g)).toHaveLength(2); // its line + the needs-a-look entry
+      expect(text).toMatch(/Needs a look: src\/billing\/ \(out of date\)/);
+      expect(text).toMatch(/\+N.*get_map with path/);
+    });
+
+    it('collapses a folder tree with no notes into one line', () => {
+      const text = formatAgentMap(summarizeRepoMap('shop', deep, [described('', 'Fresh', 'A shop')]));
+      expect(text).toContain('vendor/ [not described, 3 subfolders]');
+      expect(text).not.toContain('  a/');
+    });
+
+    it('can start from a subfolder', () => {
+      const cards = [described('src/auth', 'Fresh', 'Login and sessions')];
+      const summary = summarizeRepoMap('shop', deep, cards, { rootPath: 'src/auth', maxDepth: 1 });
+      expect(summary.root.path).toBe('src/auth');
+      expect(summary.folders.map((f) => f.path)).toEqual(['src/auth/providers']);
+      const text = formatAgentMap(summary);
+      expect(text.split('\n')[0]).toBe('src/auth/: Login and sessions');
+      expect(text).toContain('providers/ [not described, 1 subfolder]');
+    });
+
+    it('is much smaller than the JSON summary', () => {
+      const cards = [described('', 'Fresh', 'A shop'), described('src/auth', 'Fresh', 'Login and sessions')];
+      const summary = summarizeRepoMap('shop', deep, cards);
+      expect(formatAgentMap(summary).length).toBeLessThan(JSON.stringify(summary, null, 2).length / 3);
+    });
+
+    it('collapses top-level dotfolders at root unless zoomed in or outdated', () => {
+      const withDots = [
+        ...files,
+        '.github/workflows/ci.yml',
+        '.github/actions/setup/action.yml',
+        '.agents/skills/test/SKILL.md'
+      ];
+      const cards = [
+        described('', 'Fresh', 'A shop'),
+        described('.github', 'Fresh', 'CI workflows and actions'),
+        described('.github/workflows', 'Fresh', 'CI pipelines'),
+        described('.github/actions', 'Fresh', 'Reusable actions'),
+        described('.agents', 'Fresh', 'Agent config'),
+        described('.agents/skills', 'Fresh', 'Skill definitions')
+      ];
+      const rootMap = formatAgentMap(summarizeRepoMap('shop', withDots, cards, { maxDepth: 2 }));
+      expect(rootMap).toContain('.github/  CI workflows and actions +3');
+      expect(rootMap).not.toContain('  workflows/');
+      expect(rootMap).toContain('.agents/  Agent config +2');
+      expect(rootMap).not.toContain('  skills/');
+
+      const zoomed = formatAgentMap(summarizeRepoMap('shop', withDots, cards, { rootPath: '.github', maxDepth: 2 }));
+      expect(zoomed).toContain('workflows/  CI pipelines');
+    });
+  });
 });
+

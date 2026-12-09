@@ -17,6 +17,9 @@ import {
   rebuildDatabaseCache,
   computeCardFreshness,
   summarizeRepoMap,
+  formatAgentMap,
+  initFtsIndex,
+  searchTask,
   type OrientDatabase,
   normalizeReportPath,
   isDataPath
@@ -49,6 +52,7 @@ export interface OrientMcpServerInstance {
 export function createOrientMcpServer(options: McpServerOptions): OrientMcpServerInstance {
   const { orientDb, repoRoot, auditLogger = new AuditLogger() } = options;
   const mutex = new PathMutex();
+  initFtsIndex(orientDb);
 
   const server = new McpServer({
     name: 'kenwise',
@@ -86,15 +90,11 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
     content: [
       {
         type: 'text' as const,
-        text: JSON.stringify(
-          {
-            path: p,
-            status: 'undescribed',
-            hint: `No one has described this ${kind} yet. Read its code; after you change it, call report with what it is for and why it exists.`
-          },
-          null,
-          2
-        )
+        text: JSON.stringify({
+          path: p,
+          status: 'undescribed',
+          hint: `No one has described this ${kind} yet. Read its code; after you change it, call report with what it is for and why it exists.`
+        })
       }
     ]
   });
@@ -104,161 +104,99 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
     (args: Record<string, unknown>) => Promise<McpToolResponse>
   >();
 
-  // 1. Tool: get_overview
-  const getOverviewHandler = async (): Promise<McpToolResponse> => {
-    const rootCard = (await liveCard('')) || (await liveCard('.'));
-    if (!rootCard) {
-      return {
-        content: [
-          {
-            type: 'text' as const,
-            text: JSON.stringify({
-              purpose: 'Repository overview (not yet indexed)',
-              status: 'Unknown',
-              conventions: []
-            })
-          }
-        ]
-      };
-    }
-
-    const payload = {
-      purpose: rootCard.authored.purpose,
-      role: rootCard.authored.role,
-      why: rootCard.authored.why,
-      oneThing: rootCard.authored.oneThing,
-      conventions: rootCard.authored.conventions,
-      decisions: rootCard.authored.decisions,
-      keyFiles: rootCard.derived.keyFiles,
-      status: rootCard.state,
-      fileCount: rootCard.derived.fileCount,
-      languages: rootCard.derived.languages
-    };
-
-    return {
-      content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }]
-    };
-  };
-
-  server.tool('get_overview', 'Returns the compact repository map (~300 tokens)', {}, async () => {
-    return getOverviewHandler();
-  });
-  toolHandlers.set('get_overview', getOverviewHandler);
-
-  // 2. Tool: get_folder
+  // Tool: get_folder (any folder or file note)
+  const compact = (o: Record<string, unknown>): Record<string, unknown> =>
+    Object.fromEntries(
+      Object.entries(o).filter(([, v]) => v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0))
+    );
   const getFolderHandler = async (args: Record<string, unknown>): Promise<McpToolResponse> => {
-    const folderPath = String(args.path || '').replace(/\\/g, '/').replace(/^\.?\/+/, '').replace(/\/+$/, '');
-    const card = await liveCard(folderPath);
+    const notePath = String(args.path || '').replace(/\\/g, '/').replace(/^\.?\/+/, '').replace(/\/+$/, '');
+    const card = await liveCard(notePath);
 
     if (!card) {
-      if (pathExists(folderPath)) return notDescribed(folderPath, 'folder');
+      if (pathExists(notePath)) return notDescribed(notePath, fs.statSync(path.resolve(repoRoot, notePath)).isDirectory() ? 'folder' : 'file');
       return {
         isError: true,
-        content: [{ type: 'text' as const, text: JSON.stringify({ error: `Folder card not found for: ${folderPath}` }) }]
+        content: [{ type: 'text' as const, text: JSON.stringify({ error: `No such folder or file: ${notePath}` }) }]
       };
     }
 
-    const payload = {
+    const payload = compact({
       path: card.path,
       level: card.level,
       status: card.state,
-      version: card.version,
       purpose: card.authored.purpose,
       why: card.authored.why,
+      role: card.authored.role,
       oneThing: card.authored.oneThing,
       conventions: card.authored.conventions,
       decisions: card.authored.decisions,
-      keyFiles: card.derived.keyFiles,
-      surface: card.derived.surface
-    };
+      keyFiles: card.derived.keyFiles
+    });
 
-    return {
-      content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }]
-    };
+    return { content: [{ type: 'text' as const, text: JSON.stringify(payload) }] };
   };
 
   server.tool(
     'get_folder',
-    'Returns the card for a directory with purpose, conventions, and status',
-    { path: z.string().describe('Folder path relative to repository root') },
+    'The note for one folder or file: purpose, why, conventions, and whether it is up to date.',
+    { path: z.string().describe('Path relative to the repository root') },
     async (args) => {
       return getFolderHandler(args as Record<string, unknown>);
     }
   );
   toolHandlers.set('get_folder', getFolderHandler);
 
-  // 3. Tool: get_file
-  const getFileHandler = async (args: Record<string, unknown>): Promise<McpToolResponse> => {
-    const filePath = String(args.path || '').replace(/\\/g, '/').replace(/^\.?\/+/, '');
-    const card = await liveCard(filePath);
-
-    if (!card) {
-      if (pathExists(filePath)) return notDescribed(filePath, 'file');
-      return {
-        isError: true,
-        content: [{ type: 'text' as const, text: JSON.stringify({ error: `File card not found for: ${filePath}` }) }]
-      };
-    }
-
-    return {
-      content: [{ type: 'text' as const, text: JSON.stringify(card, null, 2) }]
-    };
-  };
-
-  server.tool(
-    'get_file',
-    'Returns the card for an individual file with exports and dependencies',
-    { path: z.string().describe('File path relative to repository root') },
-    async (args) => {
-      return getFileHandler(args as Record<string, unknown>);
-    }
-  );
-  toolHandlers.set('get_file', getFileHandler);
-
   // 4. Tool: find_for_task
   const findForTaskHandler = async (args: Record<string, unknown>): Promise<McpToolResponse> => {
-    const query = String(args.text || '').toLowerCase();
-    const queryTokens = query.split(/\W+/).filter((t) => t.length > 2);
+    const rawQuery = String(args.text || '');
+    await rebuildDatabaseCache(orientDb, repoRoot);
 
-    const allCards = listCardRecords(orientDb);
-    const scored: Array<{ path: string; purpose: string; score: number; conventions: string[] }> = [];
+    const fts = searchTask(orientDb, rawQuery, { limit: 5, expandOneHop: false });
+    let matches = fts.matches.map((m) => ({
+      path: m.card.path || '_root',
+      purpose: m.card.authored.purpose,
+      score: m.score,
+      conventions: m.card.authored.conventions
+    }));
 
-    for (const card of allCards) {
-      let score = 0;
-      const searchable = [
-        card.path,
-        card.authored.purpose,
-        card.authored.why,
-        card.authored.oneThing,
-        ...card.authored.conventions,
-        ...card.authored.decisions.map((d) => `${d.choice} ${d.reason || ''}`)
-      ]
-        .join(' ')
-        .toLowerCase();
-
-      for (const token of queryTokens) {
-        if (searchable.includes(token)) {
-          score += 1;
+    if (matches.length === 0) {
+      const queryTokens = rawQuery.toLowerCase().split(/\W+/).filter((t) => t.length > 2);
+      const allCards = listCardRecords(orientDb);
+      const scored: Array<{ path: string; purpose: string; score: number; conventions: string[] }> = [];
+      for (const card of allCards) {
+        let score = 0;
+        const searchable = [
+          card.path,
+          card.authored.purpose,
+          card.authored.why,
+          card.authored.oneThing,
+          ...card.authored.conventions,
+          ...card.authored.decisions.map((d) => `${d.choice} ${d.reason || ''}`)
+        ]
+          .join(' ')
+          .toLowerCase();
+        for (const token of queryTokens) {
+          if (searchable.includes(token)) score += 1;
+        }
+        if (score > 0) {
+          scored.push({
+            path: card.path || '_root',
+            purpose: card.authored.purpose,
+            score,
+            conventions: card.authored.conventions
+          });
         }
       }
-
-      if (score > 0) {
-        scored.push({
-          path: card.path || '_root',
-          purpose: card.authored.purpose,
-          score,
-          conventions: card.authored.conventions
-        });
-      }
+      scored.sort((a, b) => b.score - a.score);
+      matches = scored.slice(0, 5);
     }
-
-    scored.sort((a, b) => b.score - a.score);
 
     return {
       content: [
         {
           type: 'text' as const,
-          text: JSON.stringify({ matches: scored.slice(0, 5) }, null, 2)
+          text: JSON.stringify({ matches: matches.map((m) => compact(m)) })
         }
       ]
     };
@@ -266,101 +204,36 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
 
   server.tool(
     'find_for_task',
-    'Lexical search matching cards and conventions relevant to a coding task',
-    { text: z.string().describe('Task description or search terms') },
+    'Find folders whose notes match a task.',
+    { text: z.string().describe('Task or search terms') },
     async (args) => {
       return findForTaskHandler(args as Record<string, unknown>);
     }
   );
   toolHandlers.set('find_for_task', findForTaskHandler);
 
-  // 5. Tool: get_conventions
-  const getConventionsHandler = async (args: Record<string, unknown>): Promise<McpToolResponse> => {
-    const area = String(args.area || '').replace(/\\/g, '/');
-    const allCards = listCardRecords(orientDb);
-    const conventionsSet = new Set<string>();
-
-    for (const card of allCards) {
-      if (!area || card.path.startsWith(area) || card.path === area || card.path === '') {
-        for (const conv of card.authored.conventions) {
-          conventionsSet.add(conv);
-        }
-      }
-    }
-
-    return {
-      content: [
-        {
-          type: 'text' as const,
-          text: JSON.stringify({ area: area || 'global', conventions: Array.from(conventionsSet) }, null, 2)
-        }
-      ]
-    };
-  };
-
-  server.tool(
-    'get_conventions',
-    'Returns conventions and architectural rules for a specific project area',
-    { area: z.string().optional().describe('Area or folder prefix') },
-    async (args) => {
-      return getConventionsHandler(args as Record<string, unknown>);
-    }
-  );
-  toolHandlers.set('get_conventions', getConventionsHandler);
-
-  // 6. Tool: get_impact
-  const getImpactHandler = async (args: Record<string, unknown>): Promise<McpToolResponse> => {
-    const targetPath = String(args.path || '').replace(/\\/g, '/');
-
-    const edges = orientDb.raw
-      .prepare('SELECT from_path FROM import_edges WHERE to_path = ?')
-      .all(targetPath) as Array<{ from_path: string }>;
-
-    const dependents = edges.map((e) => e.from_path);
-
-    return {
-      content: [
-        {
-          type: 'text' as const,
-          text: JSON.stringify(
-            {
-              path: targetPath,
-              dependents,
-              impactLevel: dependents.length > 5 ? 'high' : dependents.length > 0 ? 'medium' : 'low'
-            },
-            null,
-            2
-          )
-        }
-      ]
-    };
-  };
-
-  server.tool(
-    'get_impact',
-    'Evaluates reverse dependencies and blast radius for a given path',
-    { path: z.string().describe('File or folder path') },
-    async (args) => {
-      return getImpactHandler(args as Record<string, unknown>);
-    }
-  );
-  toolHandlers.set('get_impact', getImpactHandler);
-
   // Tool: get_map (the whole repository at a glance, replaces the web UI)
   const getMapHandler = async (args: Record<string, unknown>): Promise<McpToolResponse> => {
     const depth = Number(args.depth);
+    const rootPath = String(args.path || '').replace(/\\/g, '/').replace(/^\.?\/+/, '').replace(/\/+$/, '');
+    if (rootPath && !pathExists(rootPath)) {
+      return { isError: true, content: [{ type: 'text' as const, text: `No such folder: ${rootPath}` }] };
+    }
     const [files, cards] = await Promise.all([listRepoFiles(), liveCards()]);
     const summary = summarizeRepoMap(path.basename(path.resolve(repoRoot)), files, cards, {
-      maxDepth: Number.isFinite(depth) && depth > 0 ? Math.min(depth, 6) : 3
+      maxDepth: Number.isFinite(depth) && depth > 0 ? Math.min(depth, 6) : rootPath ? 3 : 2,
+      rootPath
     });
-    return { content: [{ type: 'text' as const, text: JSON.stringify(summary, null, 2) }] };
+    return { content: [{ type: 'text' as const, text: formatAgentMap(summary) }] };
   };
 
   server.tool(
     'get_map',
-    'Map of the repository: every folder with its status (fresh, outdated, empty, undescribed) and one-line purpose, ' +
-      'plus the folders that need attention. Call this first when you start work in an unfamiliar repository.',
-    { depth: z.number().int().min(1).max(6).optional().describe('Folder levels to include (default 3)') },
+    'Compact folder map with one-line purposes and out-of-date tags. Call first for broad orientation.',
+    {
+      path: z.string().optional().describe('Zoom into this folder'),
+      depth: z.number().int().min(1).max(6).optional().describe('Folder levels (default 2 at root, 3 under path)')
+    },
     async (args) => {
       return getMapHandler(args as Record<string, unknown>);
     }
@@ -406,7 +279,7 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
 
       return {
         isError: true,
-        content: [{ type: 'text' as const, text: JSON.stringify(outcome.result, null, 2) }]
+        content: [{ type: 'text' as const, text: JSON.stringify(outcome.result) }]
       };
     }
 
@@ -484,23 +357,21 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
     });
 
     return {
-      content: [{ type: 'text' as const, text: JSON.stringify(outcome.result, null, 2) }]
+      content: [{ type: 'text' as const, text: JSON.stringify(outcome.result) }]
     };
   };
 
   server.tool(
     'report',
-    'Describe folders or files you created or changed so the developer (and future agents) understand them. ' +
-      'Call after finishing a change. Each item: path (relative to repo root), kind (created|modified|removed|moved), ' +
-      'purpose (<=140 chars: what it is for), why (<=200 chars: why it exists / design reason), role ' +
-      '(e.g. routes, services, models, ui-components, utils, config, tests, scripts, docs, entrypoint, other). ' +
-      'Paths that do not exist are rejected; the rest are recorded.',
+    'Record folder/file notes after changes. Item: path, kind (created|modified|removed|moved), purpose (<=140c), ' +
+      'why (<=200c), role (routes|services|models|ui-components|utils|config|tests|scripts|docs|entrypoint|other). ' +
+      'Nonexistent paths rejected.',
     {
       report: z
         .object({
           agent: z.object({ name: z.string(), sessionId: z.string().optional() }),
-          taskSummary: z.string().max(140).describe('One line: what you just did'),
-          anchor: z.object({ commit: z.string().describe('Output of git rev-parse HEAD') }),
+          taskSummary: z.string().max(140).describe('One-line summary'),
+          anchor: z.object({ commit: z.string().describe('git rev-parse HEAD') }),
           items: z.array(z.object({ path: z.string() }).passthrough()).min(1)
         })
         .passthrough()

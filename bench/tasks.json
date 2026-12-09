@@ -1,0 +1,100 @@
+{
+  "fixture": {
+    "repo": "https://github.com/documenso/documenso.git",
+    "commit": "bcd84070e430c16680dab4473dd00358700579fd"
+  },
+  "tasks": [
+    {
+      "id": "webhook-call",
+      "question": "When a webhook fires, which file actually performs the outgoing HTTP request to the subscriber's URL?",
+      "expect": "packages/lib/server-only/webhooks/execute-webhook-call\\.ts"
+    },
+    {
+      "id": "gcloud-signing",
+      "question": "Which file signs a PDF using a key held in Google Cloud (KMS/HSM)?",
+      "expect": "packages/signing/transports/google-cloud\\.ts"
+    },
+    {
+      "id": "completed-email",
+      "question": "Which file is the full email template (not a reusable component) sent when every recipient has finished signing a document?",
+      "expect": "packages/email/templates/document-completed\\.tsx"
+    },
+    {
+      "id": "api-v1-impl",
+      "question": "In the public REST API v1, which file implements the request handlers (as opposed to the contract or schema)?",
+      "expect": "packages/api/v1/implementation\\.ts"
+    },
+    {
+      "id": "rate-limit-mw",
+      "question": "Which file contains the rate-limit middleware that is applied to incoming API requests?",
+      "expect": "packages/lib/server-only/rate-limit/rate-limit-middleware\\.ts"
+    },
+    {
+      "id": "create-team-trpc",
+      "question": "Which tRPC procedure file handles a request to create a new team?",
+      "expect": "packages/trpc/server/team-router/create-team\\.ts"
+    },
+    {
+      "id": "translations-folder",
+      "question": "We want to offer the web app in Swahili. Which folder holds the per-language message catalogs that translators edit?",
+      "expect": "packages/lib/translations"
+    },
+    {
+      "id": "job-providers",
+      "question": "We want to run background work on a different queue provider. Which folder contains the interchangeable providers that actually execute background work?",
+      "expect": "packages/lib/jobs/client"
+    },
+    {
+      "id": "audit-pdf-page",
+      "question": "Which file renders the HTML page that is converted into the downloadable audit-trail PDF?",
+      "expect": "apps/remix/app/routes/_internal\\+/\\[__htmltopdf\\]\\+/audit-log\\.tsx"
+    },
+    {
+      "id": "signer-pages",
+      "question": "Which folder holds the route files for the pages a recipient sees after opening their signing link?",
+      "expect": "apps/remix/app/routes/_recipient\\+(/sign\\.\\$token\\+)?"
+    },
+    {
+      "id": "e2e-editor",
+      "question": "Where should a new end-to-end browser test for the v2 envelope editor go? Give the folder.",
+      "expect": "packages/app-tests/e2e/envelope-editor-v2"
+    },
+    {
+      "id": "overview-packages",
+      "kind": "orientation",
+      "question": "I'm new to this repo. Give a one-line description of what each workspace package under packages/ and each app under apps/ is for. Be accurate.",
+      "expectAll": [
+        "packages/api\\b",
+        "packages/app-tests\\b",
+        "packages/assets\\b",
+        "packages/auth\\b",
+        "packages/ee\\b",
+        "packages/email\\b",
+        "packages/lib\\b",
+        "packages/prisma\\b",
+        "packages/signing\\b",
+        "packages/tailwind-config\\b",
+        "packages/trpc\\b",
+        "packages/tsconfig\\b",
+        "packages/ui\\b",
+        "apps/docs\\b",
+        "apps/openpage-api\\b",
+        "apps/remix\\b"
+      ]
+    },
+    {
+      "id": "where-things-live",
+      "kind": "orientation",
+      "question": "For a new contributor, name the folder for each of these: the database schema, the email templates, the tRPC routers, the background job definitions, the PDF signing code, the end-to-end tests, and the main web app's route files.",
+      "expectAll": [
+        "packages/prisma",
+        "packages/email",
+        "packages/trpc/server",
+        "packages/lib/jobs",
+        "packages/signing",
+        "packages/app-tests",
+        "apps/remix/app/routes"
+      ]
+    }
+  ]
+}
