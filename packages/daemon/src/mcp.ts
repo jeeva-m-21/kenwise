@@ -8,7 +8,6 @@ import {
   applyCardUpdate,
   createSkeletonCard,
   fingerprintPath,
-  scanGitRepository,
   agentColorFor,
   upsertCardRecord,
   saveCardToDisk,
@@ -27,11 +26,64 @@ import {
 import { ReportSchema, type Report, type AuthoredData, type Card } from '@kenwise/schema';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { FileIndex, type FileEntry } from './fileIndex.js';
+
+const execFileAsync = promisify(execFile);
 
 export interface McpServerOptions {
   orientDb: OrientDatabase;
   repoRoot: string;
   auditLogger?: AuditLogger;
+  /** Sent to the agent when it connects; clients add it to the system prompt (see buildSessionInstructions). */
+  instructions?: string;
+}
+
+/**
+ * Tracked and untracked (not ignored) files, from one git call. The full scanner also
+ * hashes every untracked file in its own process, which made each read take seconds.
+ */
+async function listWorkingTreeFiles(repoRoot: string): Promise<string[]> {
+  try {
+    const { stdout } = await execFileAsync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+      cwd: repoRoot,
+      maxBuffer: 64 * 1024 * 1024
+    });
+    return [...new Set(stdout.split('\0').filter((f) => f !== '' && !isDataPath(f)))];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * What the agent gets before its first turn: the compact repository map (two levels)
+ * and how to use the tools. Clients put MCP server instructions into the system prompt,
+ * so the agent starts oriented instead of listing folders and reading files.
+ */
+export async function buildSessionInstructions(
+  orientDb: OrientDatabase,
+  repoRoot: string,
+  options: { maxLines?: number; depth?: number } = {}
+): Promise<string> {
+  const maxLines = options.maxLines ?? 150;
+  await rebuildDatabaseCache(orientDb, repoRoot);
+  const cards = await computeCardFreshness(repoRoot, listCardRecords(orientDb));
+  const files = await listWorkingTreeFiles(repoRoot);
+  const summary = summarizeRepoMap(path.basename(path.resolve(repoRoot)), files, cards, { maxDepth: options.depth ?? 2 });
+  let lines = formatAgentMap(summary).split('\n');
+  if (lines.length > maxLines) {
+    lines = [...lines.slice(0, maxLines), '…(map truncated; call get_map with path to see the rest)'];
+  }
+  return [
+    'Kenwise keeps a short note on what each folder of this repository is for. The map below is from session start: ' +
+      'folders with their purpose, "+N" = deeper subfolders not shown, [tags] = notes that are out of date or missing.',
+    '',
+    ...lines,
+    '',
+    'Use the map to orient before exploring. get_map with path zooms into a folder; get_folder returns folder or file notes with the files inside (pass paths to get several in one call). ' +
+      'To find a specific file or symbol, search directly. After changing code, call report for each folder you created or changed.'
+  ].join('\n');
 }
 
 export interface McpToolResponse {
@@ -50,14 +102,17 @@ export interface OrientMcpServerInstance {
 }
 
 export function createOrientMcpServer(options: McpServerOptions): OrientMcpServerInstance {
-  const { orientDb, repoRoot, auditLogger = new AuditLogger() } = options;
+  const { orientDb, repoRoot, auditLogger = new AuditLogger(), instructions } = options;
   const mutex = new PathMutex();
   initFtsIndex(orientDb);
 
-  const server = new McpServer({
-    name: 'kenwise',
-    version: '0.1.0'
-  });
+  const server = new McpServer(
+    {
+      name: 'kenwise',
+      version: '0.1.1'
+    },
+    instructions ? { instructions } : undefined
+  );
 
   /**
    * Cards can be written by another Kenwise process (each agent session runs its
@@ -75,29 +130,11 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
     const [fresh] = await computeCardFreshness(repoRoot, [card]);
     return fresh ?? card;
   };
-  const listRepoFiles = async (): Promise<string[]> => {
-    try {
-      return [...(await scanGitRepository(repoRoot)).files.keys()];
-    } catch {
-      return [];
-    }
-  };
+  const listRepoFiles = (): Promise<string[]> => listWorkingTreeFiles(repoRoot);
   const pathExists = (p: string): boolean => {
     const full = path.resolve(repoRoot, p);
     return (full === path.resolve(repoRoot) || full.startsWith(path.resolve(repoRoot) + path.sep)) && fs.existsSync(full);
   };
-  const notDescribed = (p: string, kind: 'folder' | 'file'): McpToolResponse => ({
-    content: [
-      {
-        type: 'text' as const,
-        text: JSON.stringify({
-          path: p,
-          status: 'undescribed',
-          hint: `No one has described this ${kind} yet. Read its code; after you change it, call report with what it is for and why it exists.`
-        })
-      }
-    ]
-  });
 
   const toolHandlers = new Map<
     string,
@@ -109,38 +146,79 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
     Object.fromEntries(
       Object.entries(o).filter(([, v]) => v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0))
     );
-  const getFolderHandler = async (args: Record<string, unknown>): Promise<McpToolResponse> => {
-    const notePath = String(args.path || '').replace(/\\/g, '/').replace(/^\.?\/+/, '').replace(/\/+$/, '');
-    const card = await liveCard(notePath);
+  const fileIndex = new FileIndex(repoRoot);
+  const entryLine = (e: FileEntry, relativeTo = ''): string => {
+    const name = relativeTo ? e.path.slice(relativeTo.length + 1) : e.path;
+    return e.exports.length ? `${name}: ${e.exports.join(', ')}` : name;
+  };
+  /** What is inside a path, from the code: a folder's files with their exports, or a file's exports. */
+  const contentsOf = async (p: string): Promise<Record<string, unknown>> => {
+    const full = path.resolve(repoRoot, p);
+    if (!fs.existsSync(full)) return {};
+    if (fs.statSync(full).isDirectory()) {
+      const entries = fileIndex.folderFiles(await listRepoFiles(), p);
+      return entries.length ? { files: entries.map((e) => entryLine(e, p)) } : {};
+    }
+    const { exports } = fileIndex.entry(p);
+    return exports.length ? { exports } : {};
+  };
 
+  /** One folder or file: its note (or "undescribed" with a hint) plus what is inside it. */
+  const folderNote = async (rawPath: string): Promise<{ found: boolean; body: Record<string, unknown> }> => {
+    const notePath = normalizeReportPath(rawPath);
+    const card = await liveCard(notePath);
     if (!card) {
-      if (pathExists(notePath)) return notDescribed(notePath, fs.statSync(path.resolve(repoRoot, notePath)).isDirectory() ? 'folder' : 'file');
+      if (!pathExists(notePath)) return { found: false, body: { path: notePath, error: `No such folder or file: ${notePath}` } };
+      const kind = fs.statSync(path.resolve(repoRoot, notePath)).isDirectory() ? 'folder' : 'file';
       return {
-        isError: true,
-        content: [{ type: 'text' as const, text: JSON.stringify({ error: `No such folder or file: ${notePath}` }) }]
+        found: true,
+        body: {
+          path: notePath,
+          status: 'undescribed',
+          ...(await contentsOf(notePath)),
+          hint: `No one has described this ${kind} yet. Read its code; after you change it, call report with what it is for and why it exists.`
+        }
       };
     }
+    return {
+      found: true,
+      body: compact({
+        path: card.path,
+        level: card.level,
+        status: card.state,
+        purpose: card.authored.purpose,
+        why: card.authored.why,
+        role: card.authored.role,
+        oneThing: card.authored.oneThing,
+        conventions: card.authored.conventions,
+        decisions: card.authored.decisions,
+        keyFiles: card.derived.keyFiles,
+        ...(await contentsOf(notePath))
+      })
+    };
+  };
 
-    const payload = compact({
-      path: card.path,
-      level: card.level,
-      status: card.state,
-      purpose: card.authored.purpose,
-      why: card.authored.why,
-      role: card.authored.role,
-      oneThing: card.authored.oneThing,
-      conventions: card.authored.conventions,
-      decisions: card.authored.decisions,
-      keyFiles: card.derived.keyFiles
-    });
-
-    return { content: [{ type: 'text' as const, text: JSON.stringify(payload) }] };
+  const getFolderHandler = async (args: Record<string, unknown>): Promise<McpToolResponse> => {
+    if (Array.isArray(args.paths) && args.paths.length > 0) {
+      const notes = [];
+      for (const p of args.paths.slice(0, 20)) notes.push((await folderNote(String(p))).body);
+      return { content: [{ type: 'text' as const, text: JSON.stringify(notes) }] };
+    }
+    const { found, body } = await folderNote(String(args.path ?? ''));
+    return {
+      ...(found ? {} : { isError: true }),
+      content: [{ type: 'text' as const, text: JSON.stringify(found ? body : { error: body.error }) }]
+    };
   };
 
   server.tool(
     'get_folder',
-    'The note for one folder or file: purpose, why, conventions, and whether it is up to date.',
-    { path: z.string().describe('Path relative to the repository root') },
+    'The note for a folder or file (purpose, why, conventions, up to date or not) plus what is inside: files with their exports. ' +
+      'Pass paths to get several at once.',
+    {
+      path: z.string().optional().describe('Path relative to the repository root'),
+      paths: z.array(z.string()).max(20).optional().describe('Several paths at once (up to 20)')
+    },
     async (args) => {
       return getFolderHandler(args as Record<string, unknown>);
     }
@@ -196,7 +274,10 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
       content: [
         {
           type: 'text' as const,
-          text: JSON.stringify({ matches: matches.map((m) => compact(m)) })
+          text: JSON.stringify({
+            matches: matches.map((m) => compact(m)),
+            files: fileIndex.search(await listRepoFiles(), rawQuery, 5).map((e) => entryLine(e))
+          })
         }
       ]
     };
@@ -204,7 +285,7 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
 
   server.tool(
     'find_for_task',
-    'Find folders whose notes match a task.',
+    'Find folders (by their notes) and files (by name and exported symbols) related to a task.',
     { text: z.string().describe('Task or search terms') },
     async (args) => {
       return findForTaskHandler(args as Record<string, unknown>);
@@ -215,7 +296,7 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
   // Tool: get_map (the whole repository at a glance, replaces the web UI)
   const getMapHandler = async (args: Record<string, unknown>): Promise<McpToolResponse> => {
     const depth = Number(args.depth);
-    const rootPath = String(args.path || '').replace(/\\/g, '/').replace(/^\.?\/+/, '').replace(/\/+$/, '');
+    const rootPath = normalizeReportPath(String(args.path ?? ''));
     if (rootPath && !pathExists(rootPath)) {
       return { isError: true, content: [{ type: 'text' as const, text: `No such folder: ${rootPath}` }] };
     }
@@ -248,8 +329,8 @@ export function createOrientMcpServer(options: McpServerOptions): OrientMcpServe
     // .gitignore). Fall back to a filesystem walk outside a git repository.
     const knownFiles = new Set<string>();
     try {
-      const scan = await scanGitRepository(repoRoot);
-      for (const f of scan.files.keys()) knownFiles.add(f);
+      await execFileAsync('git', ['rev-parse', '--git-dir'], { cwd: repoRoot });
+      for (const f of await listWorkingTreeFiles(repoRoot)) knownFiles.add(f);
     } catch {
       const walkDir = (dir: string, base: string): void => {
         if (!fs.existsSync(dir)) return;

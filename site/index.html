@@ -55,7 +55,7 @@
       <li><b>4</b> MCP tools</li>
       <li><b>0</b> network listeners</li>
       <li>Notes live <b>in your repo</b></li>
-      <li><b>184</b> tests passing</li>
+      <li><b>200</b> tests passing</li>
     </ul>
   </section>
 
@@ -219,10 +219,10 @@ reason    hallucinated path: src/payments</pre>
       <div class="ref-col">
         <h3><svg class="i"><use href="#i-plug"/></svg>MCP tools <span class="count">4</span></h3>
         <table>
-          <tr><td><code>get_map</code></td><td>Every folder: up to date, out of date, empty or not described, its purpose, and what needs attention</td></tr>
-          <tr><td><code>get_folder</code></td><td>One folder or file's note with live status, or "not described" with a hint</td></tr>
+          <tr><td><code>get_map</code></td><td>Each folder with its one-line purpose, and which notes are out of date or missing</td></tr>
+          <tr><td><code>get_folder</code></td><td>Folder or file notes with live status, plus the files inside and their exports; several at once</td></tr>
           <tr><td><code>report</code></td><td>The agent describes what it created or changed</td></tr>
-          <tr><td><code>find_for_task</code></td><td>Notes whose words match a task description</td></tr>
+          <tr><td><code>find_for_task</code></td><td>Folders and files related to a task, by notes, file names and exports</td></tr>
         </table>
       </div>
       <div class="ref-col">
@@ -258,7 +258,7 @@ reason    hallucinated path: src/payments</pre>
     <div class="install">
       <ol class="cmds">
         <li><span class="step">1</span><div><p>Connect your agent, from the repo you want mapped</p><pre><code>npx kenwise init --agent claude</code></pre></div></li>
-        <li><span class="step">2</span><div><p>Tell the agent to use it: add this to <code>CLAUDE.md</code></p><pre><code>Before working in this repo, call the kenwise get_map tool.
+        <li><span class="step">2</span><div><p>Tell the agent to use it: add this to <code>CLAUDE.md</code></p><pre><code>For questions about how this repo is organized or where an area or feature lives, call the kenwise get_map tool first (pass path to zoom in). To find a specific file or symbol, search directly.
 After changing code, call report describing each folder you created or changed.</code></pre></div></li>
       </ol>
       <aside class="install-side">

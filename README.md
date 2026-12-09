@@ -11,7 +11,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/node-%3E%3D20.11-brightgreen.svg" alt="Node.js >= 20.11">
   <img src="https://img.shields.io/badge/MCP-stdio%20%C2%B7%204%20tools-0ea5e9" alt="MCP stdio 4 tools">
-  <img src="https://img.shields.io/badge/tests-184%20passing-16a34a" alt="184 tests passing">
+  <img src="https://img.shields.io/badge/tests-200%20passing-16a34a" alt="200 tests passing">
   <img src="https://img.shields.io/badge/network%20listeners-0-64748b" alt="0 network listeners">
 </p>
 
@@ -34,6 +34,8 @@ When an AI coding agent writes most of your code, you lose track of what's in yo
 - **Zero network surface.** Everything runs locally over stdio. Notes live in `.kenwise/cards/*.json` inside your repo, reviewed and versioned with git.
 
 ## How it works
+
+<p align="center"><img src="docs/architecture.png" alt="Kenwise architecture: coding agents (Claude Code, Cursor, GitHub Copilot, Windsurf, Aider) call the kenwise MCP server over stdio; its four tools read from the core engine (freshness, repo map, FTS5 search, file index, noise filter), which reads the folder notes in .kenwise/cards, a local SQLite cache and the git working tree; report writes a note; the kenwise CLI uses the same core." width="100%"></p>
 
 ```
 your agent ──MCP (stdio)──▶ kenwise mcp ──▶ .kenwise/cards/*.json   (in your repo)
@@ -83,7 +85,7 @@ npx kenwise doctor                 # checks Node, git, the repo, and the agent c
 Restart Claude Code in that repo and approve the server when it asks. To make your agent use Kenwise every time, add this to `CLAUDE.md` (or `AGENTS.md`):
 
 ```markdown
-Before searching files in this repo, always start by calling a kenwise tool: call get_map for architecture/folder questions, or find_for_task for specific file/feature questions.
+For questions about how this repo is organized or where an area or feature lives, call the kenwise get_map tool first (pass path to zoom in). To find a specific file or symbol, search directly.
 After changing code, call report describing each folder you created or changed.
 ```
 
@@ -91,35 +93,38 @@ After changing code, call report describing each folder you created or changed.
 
 ## Benchmarks
 
-Measured with the local harness in [`bench/`](bench/README.md) using `omp` (`pi`) + `fireworks/deepseek-v4.1-flash-1017` (`--thinking low`, `read`/`grep`/`glob` tools enabled in both conditions):
+Measured with [`bench/fw.mjs`](bench/README.md): a small agent loop on the Fireworks API (DeepSeek V4.1 Flash) with the same file tools (`list_dir`, `glob`, `grep`, `read_file`) and the same project instructions in every condition. The Kenwise condition adds the real `kenwise mcp` tools and the recommended instruction. The fixture is [documenso](https://github.com/documenso/documenso) at `bcd8407` (3,269 files, 105 folder notes), with 19 tasks graded automatically, 4 runs each. Cost comes from the API's billed token counts. Full method, per-task numbers and limits: [`bench/RESULTS.md`](bench/RESULTS.md).
 
-### Token & cost A/B vs. no Kenwise (`baseline`)
+<p align="center"><img src="docs/benchmark.png" alt="Left: agent cost compared with no Kenwise, all 19 tasks −16% (95% interval −26% to −5%), 6 orientation questions −31% (−40% to −23%), 11 single-file lookups −1% (−14% to +18%). Right: tool calls per orientation question drop from 48 to 29: list_dir 30.2 to 19.5, read_file 12.6 to 4.6, glob and grep 5.3 to 2.5, plus 2.4 Kenwise calls." width="100%"></p>
 
-| Benchmark | Correct | Total Cost | Uncached Input Tokens | Median Input / Task |
-|---|---|---:|---:|---:|
-| **Documenso** (`3,269` files, 13 tasks) — Baseline | 13/13 | `$0.05541` | `125,535` | `8,471` |
-| **Documenso** (`3,269` files, 13 tasks) — Kenwise | 13/13 | **`$0.05267`** (**-4.9%**) | **`109,573`** (**-12.7%**) | **`5,648`** (**-33.3%**) |
-| **Focusly** (`257` files, 4 tasks) — Baseline | 4/4 | `$0.01299` | `30,766` | — |
-| **Focusly** (`257` files, 4 tasks) — Kenwise | 4/4 | **`$0.00577`** (**-55.6%**) | **`9,399`** (**-69.5%**) | — |
+| Cost vs. the same agent without Kenwise | Result (95% interval) |
+|---|---|
+| **All 19 tasks** | **−16%** (−26% to −5%) |
+| 6 orientation questions ("what is each package for?") | **−31%** (−40% to −23%) |
+| 11 single-file lookups ("which file sends the webhook?") | −1% (−14% to +18%), parity |
+| 2 sessions of 6 questions in one conversation | −19% and +1% |
+| Correct answers | 75/76 (no Kenwise: 76/76) |
 
-On Documenso, the largest savings come on architecture/orientation tasks (`$0.01293` vs `$0.01997`, **-35.3%** cost and **-50.3%** uncached input tokens); for single-file lookups where `glob`/`grep` matches on the first try, raw search remains competitive (`$0.03974` vs `$0.03544`).
+- **Where it helps:** orientation. The map and folder notes replace a crawl through folders and files.
+- **Where it doesn't:** finding one specific file, which grep already does in a few calls. The recommended instruction therefore sends agents to grep for those.
+- **Measured and turned off:** preloading the map at session start (`--preload-map`). It saved nothing extra on orientation and made lookups 30% more expensive.
+- **Limits:** one repository, one model, 4 runs per task. `kenwise@0.1.0` was 45% *more* expensive than no Kenwise (see the history in RESULTS.md).
 
-### MCP payload compaction (`bench/micro.mjs` on Documenso, 105 cards)
+MCP payload (`bench/micro.mjs`, estimated at 4 characters per token):
 
-| Metric | `kenwise@0.1.0` (8 tools, JSON) | Current (4 tools, compact text) | Reduction |
-|---|---:|---:|---:|
-| Tool schema tokens (est.) | `995` | **`589`** | **-40.8%** |
-| `get_map({})` response (est.) | `4,407` | **`631`** | **-85.7%** |
-| `get_folder` response (est.) | `114` | **`63`** | **-44.7%** |
-| `find_for_task` response (est.) | `100` | **`70`** | **-30.0%** |
+| | `kenwise@0.1.0` (8 tools, JSON) | Current (4 tools, compact text) |
+|---|---:|---:|
+| Tool definitions, sent with every request | 995 | 611 |
+| `get_map` response | 4,407 | 631 |
 
 ## MCP tools
 
 | Tool | What it does |
 |---|---|
-| `get_map` | Compact text map: each folder once, indented, with its one-line purpose; tags only notes that are out of date or missing, collapses dotfolders at root, and defaults to 2 levels (`path` zooms in, `depth` 1–6) |
-| `get_folder` | The note for one folder or file, with live status, or `"not described"` with a hint |
-| `find_for_task` | Porter-stemmed SQLite FTS5 BM25 search across folder notes |
+| *(opt-in)* | `kenwise mcp --preload-map` puts the compact map in the server's MCP instructions, so the agent starts with it. Off by default: in the benchmark it didn't save anything beyond the tools and made single-file lookups about 30% more expensive |
+| `get_map` | Compact text map: each folder once, indented, with its one-line purpose; tags only notes that are out of date or missing. `path` zooms in, `depth` sets the levels |
+| `get_folder` | A folder or file note with live status, plus what's inside: files with their exported names, read from the code. `paths` fetches up to 20 at once |
+| `find_for_task` | Folders whose notes match a task (SQLite FTS5), plus files ranked by name and exported symbols |
 | `report` | The agent describes what it created or changed (`""` or `"."` is the repository root) |
 
 ## Commands
@@ -162,7 +167,7 @@ Pull requests are welcome. Changes in `core`/`daemon`/`cli` follow TDD (tests in
 ```bash
 corepack pnpm install
 corepack pnpm build     # TypeScript build of all packages
-corepack pnpm test      # vitest (184 tests across 30 files)
+corepack pnpm test      # vitest (200 tests across 31 files)
 corepack pnpm lint
 ```
 
@@ -174,7 +179,7 @@ corepack pnpm lint
 | `packages/schema` | Zod schemas for notes, agent reports, and path security |
 | `packages/extractors` | TS/Python AST & graph analysis (not wired in yet) |
 | `packages/kenwise` | Bundled npm package (`kenwise`) |
-| `bench/` | Token & cost A/B benchmark harness (`omp` / `claude`) |
+| `bench/` | Token and cost A/B benchmarks (`fw.mjs`: Fireworks API; `run.mjs`: Claude Code) |
 | `site/` | The static website (deployed on Vercel) |
 | `brand/` | Icon, favicon, wordmark, and social card |
 

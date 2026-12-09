@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execSync } from 'node:child_process';
-import { createOrientMcpServer } from '../mcp.js';
+import { createOrientMcpServer, buildSessionInstructions } from '../mcp.js';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { openDatabase, initDatabase, upsertCardRecord, type OrientDatabase } from '@kenwise/core';
 import { nextjsGoldenCard } from '@kenwise/fixtures';
 import type { Card } from '@kenwise/schema';
@@ -258,6 +260,81 @@ describe('Model Context Protocol (MCP) Tools (SPRINT-4.4)', () => {
 
       const zoomed = (await mcp.executeTool('get_map', { path: 'src/billing' })).content[0]?.text || '';
       expect(zoomed).toContain('providers/  Payment gateways');
+    });
+
+    it.each(['.', './', '/', ''])('get_map treats path %j as the repository root', async (root) => {
+      const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+      await report(mcp, '', 'Online store');
+      const map = (await mcp.executeTool('get_map', { path: root })).content[0]?.text || '';
+      expect(map.split('\n')[0]).toMatch(/: Online store$/);
+      expect(map).toContain('src/');
+    });
+
+    it('get_folder treats "." as the repository root', async () => {
+      const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+      await report(mcp, '', 'Online store');
+      const body = JSON.parse((await mcp.executeTool('get_folder', { path: '.' })).content[0]?.text || '{}');
+      expect(body.purpose).toBe('Online store');
+    });
+
+    it('builds session instructions that carry the compact map, so the agent starts with it', async () => {
+      const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+      await report(mcp, '', 'Online store');
+      await report(mcp, 'src/billing', 'Takes payments');
+      const text = await buildSessionInstructions(orientDb, tempDir);
+      expect(text).toMatch(/: Online store/);
+      expect(text).toContain('billing/  Takes payments');
+      expect(text).toMatch(/get_map with path/);
+      expect(text).toMatch(/search directly/);
+    });
+
+    it('caps the preloaded map for very large repositories', async () => {
+      for (let i = 0; i < 60; i++) {
+        fs.mkdirSync(path.join(tempDir, `pkg${i}`, 'a'), { recursive: true });
+        fs.writeFileSync(path.join(tempDir, `pkg${i}`, 'a', 'x.ts'), '1');
+      }
+      const text = await buildSessionInstructions(orientDb, tempDir, { maxLines: 20 });
+      expect(text).toMatch(/map truncated/);
+      expect(text.split('\n').length).toBeLessThan(40);
+    });
+
+    it('sends the instructions to the agent when it connects', async () => {
+      const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir, instructions: 'MAP GOES HERE' });
+      const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+      await mcp.server.connect(serverSide);
+      const client = new Client({ name: 't', version: '0' });
+      await client.connect(clientSide);
+      expect(client.getInstructions()).toBe('MAP GOES HERE');
+      await client.close();
+    });
+
+    it('get_folder lists the files inside a folder with their exports, even before anyone described it', async () => {
+      fs.writeFileSync(path.join(tempDir, 'src', 'search', 'rank.ts'), 'export function rankResults() {}');
+      const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+      const body = JSON.parse((await mcp.executeTool('get_folder', { path: 'src/search' })).content[0]?.text || '{}');
+      expect(body.status).toBe('undescribed');
+      expect(body.files).toEqual(['index.ts: b', 'rank.ts: rankResults']);
+
+      const file = JSON.parse((await mcp.executeTool('get_folder', { path: 'src/search/rank.ts' })).content[0]?.text || '{}');
+      expect(file.exports).toEqual(['rankResults']);
+    });
+
+    it('find_for_task also returns matching files, found by their names and exports', async () => {
+      fs.writeFileSync(path.join(tempDir, 'src', 'billing', 'refund-payment.ts'), 'export async function issueRefund() {}');
+      const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+      await report(mcp, 'src/billing', 'Takes payments');
+      const body = JSON.parse((await mcp.executeTool('find_for_task', { text: 'where do we issue a refund' })).content[0]?.text || '{}');
+      expect(body.files[0]).toBe('src/billing/refund-payment.ts: issueRefund');
+    });
+
+    it('get_folder answers for several paths in one call', async () => {
+      const mcp = createOrientMcpServer({ orientDb, repoRoot: tempDir });
+      await report(mcp, 'src/billing', 'Takes payments');
+      const body = JSON.parse((await mcp.executeTool('get_folder', { paths: ['src/billing', 'src/search', 'nope'] })).content[0]?.text || '[]');
+      expect(body).toHaveLength(3);
+      expect(body[0].purpose).toBe('Takes payments');
+      expect(body[1].status).toBe('undescribed');
+      expect(body[2].error).toMatch(/No such/);
     });
 
     it('get_folder also answers for a single file', async () => {

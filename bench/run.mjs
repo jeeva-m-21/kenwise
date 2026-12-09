@@ -41,7 +41,7 @@ const GOLDEN = path.join(WORK, 'golden');
 // (Claude Code reads AGENTS.md when there is no CLAUDE.md), so both conditions load
 // the same project guidelines and differ only by these lines.
 export const KENWISE_INSTRUCTIONS = `
-Before searching files in this repo, always start by calling a kenwise tool: call get_map for architecture/folder questions, or find_for_task for specific file/feature questions.
+For questions about how this repo is organized or where an area or feature lives, call the kenwise get_map tool first (pass path to zoom in). To find a specific file or symbol, search directly.
 After changing code, call report describing each folder you created or changed.
 `;
 

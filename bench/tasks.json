@@ -95,6 +95,68 @@
         "packages/app-tests",
         "apps/remix/app/routes"
       ]
+    },
+    {
+      "id": "auth-areas",
+      "question": "Where does sign-in live? Name the folders for the server-side auth logic, the auth HTTP route handlers, and the sign-in/sign-up pages.",
+      "expectAll": [
+        "packages/auth/server",
+        "packages/auth/server/routes",
+        "apps/remix/app/routes/_unauthenticated\\+"
+      ]
+    },
+    {
+      "id": "lib-layout",
+      "question": "packages/lib is large. Describe how it is organized: name its main subfolders and say what each holds.",
+      "expectAll": [
+        "server-only",
+        "client-only",
+        "jobs",
+        "translations",
+        "universal"
+      ]
+    },
+    {
+      "id": "trpc-routers",
+      "question": "List the tRPC routers (one per domain) and the folder they live in.",
+      "expectAll": [
+        "packages/trpc/server",
+        "document-router",
+        "team-router",
+        "webhook-router",
+        "envelope-router",
+        "organisation-router"
+      ]
+    },
+    {
+      "id": "request-path",
+      "question": "Trace an HTTP request to the main web app: which folders hold the server entry point and middleware, and which hold the page routes?",
+      "expectAll": [
+        "apps/remix/server",
+        "apps/remix/app/routes"
+      ]
+    },
+    {
+      "id": "session-a",
+      "session": [
+        "where-things-live",
+        "webhook-call",
+        "create-team-trpc",
+        "lib-layout",
+        "rate-limit-mw",
+        "completed-email"
+      ]
+    },
+    {
+      "id": "session-b",
+      "session": [
+        "auth-areas",
+        "api-v1-impl",
+        "trpc-routers",
+        "gcloud-signing",
+        "request-path",
+        "signer-pages"
+      ]
     }
   ]
 }

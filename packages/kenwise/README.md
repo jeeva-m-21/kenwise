@@ -33,7 +33,7 @@ npx kenwise init --agent claude
 This adds Kenwise to `.mcp.json` (keeping a backup of anything already there). Restart Claude Code and approve the `kenwise` server. Then tell the agent to use it, in `CLAUDE.md`:
 
 ```markdown
-Before searching files in this repo, always start by calling a kenwise tool: call get_map for architecture/folder questions, or find_for_task for specific file/feature questions.
+For questions about how this repo is organized or where an area or feature lives, call the kenwise get_map tool first (pass path to zoom in). To find a specific file or symbol, search directly.
 After changing code, call report describing each folder you created or changed.
 ```
 
@@ -59,19 +59,21 @@ src/           out of date    Application code
 
 ## Benchmarks
 
-Tested with `omp` (`pi`) + `fireworks/deepseek-v4.1-flash-1017` against no Kenwise (`baseline`):
+On a 3,269-file repository with DeepSeek V4.1 Flash (Fireworks), against the same agent without Kenwise (19 tasks, 4 runs each):
+- **Overall:** 16% cheaper (95% interval −26% to −5%).
+- **Orientation questions** ("what is each package for?"): 31% cheaper.
+- **Finding one specific file:** parity. Plain grep already does that well, so the recommended instruction routes those to grep.
 
-- **Documenso (`3,269` files, 13 tasks, 13/13 correct):** `-4.9%` total cost (`$0.05267` vs `$0.05541`), `-12.7%` uncached input tokens (`109,573` vs `125,535`), `-33.3%` median input/task (`5,648` vs `8,471`); `-35.3%` cost on orientation tasks.
-- **Focusly (`257` files, 4 tasks, 4/4 correct):** `-55.6%` total cost (`$0.00577` vs `$0.01299`), `-69.5%` uncached input tokens (`9,399` vs `30,766`).
-- **MCP payload compaction on Documenso (`0.1.0` → current):** schema `-40.8%` (`995 → 589` est. tokens), `get_map({})` `-85.7%` (`4,407 → 631` est. tokens).
+One repository, one model: method, limits and raw numbers are in the repository's [`bench/RESULTS.md`](https://github.com/jeeva-m-21/kenwise/blob/main/bench/RESULTS.md).
 
 ## MCP tools
 
 | Tool | What it does |
 |---|---|
-| `get_map` | Compact text map: each folder once, indented, with its one-line purpose; tags only notes that are out of date or missing, collapses dotfolders at root, and defaults to 2 levels (`path` zooms in, `depth` 1–6) |
-| `get_folder` | The note for one folder or file, with live status, or `"not described"` with a hint |
-| `find_for_task` | Porter-stemmed SQLite FTS5 BM25 search across folder notes |
+| *(opt-in)* | `kenwise mcp --preload-map` puts the compact map in the server's MCP instructions, so the agent starts with it. Off by default: in the benchmark it didn't save anything beyond the tools and made single-file lookups about 30% more expensive |
+| `get_map` | Compact text map: each folder once, indented, with its one-line purpose; tags only notes that are out of date or missing. `path` zooms in, `depth` sets the levels |
+| `get_folder` | A folder or file note with live status, plus what's inside: files with their exported names, read from the code. `paths` fetches up to 20 at once |
+| `find_for_task` | Folders whose notes match a task (SQLite FTS5), plus files ranked by name and exported symbols |
 | `report` | The agent describes what it created or changed (`""` or `"."` is the repository root) |
 
 ## Commands

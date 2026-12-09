@@ -24,8 +24,8 @@ const metrics = {
   'output tokens (median)': (rs) => median(rs.map((r) => r.usage.output)),
   'turns (median)': (rs) => median(rs.map((r) => r.turns)),
   'tool calls (median)': (rs) => median(rs.map((r) => r.calls.length)),
-  'file/search result chars (median)': (rs) => median(rs.map((r) => toolChars(r, (c) => !c.name.startsWith('mcp__')))),
-  'kenwise result chars (median)': (rs) => median(rs.map((r) => toolChars(r, (c) => c.name.startsWith('mcp__')))),
+  'file/search result chars (median)': (rs) => median(rs.map((r) => toolChars(r, (c) => !(c.name.startsWith('mcp__') || c.name.startsWith('kenwise__'))))),
+  'kenwise result chars (median)': (rs) => median(rs.map((r) => toolChars(r, (c) => (c.name.startsWith('mcp__') || c.name.startsWith('kenwise__'))))),
   'wall time s (median)': (rs) => median(rs.map((r) => r.durationMs / 1000))
 };
 

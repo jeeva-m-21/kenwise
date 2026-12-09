@@ -2,7 +2,7 @@
 import { Command } from 'commander';
 import { getRepoStatus, loadLiveCards, runDoctor, runCiCheck } from './commands.js';
 import { applyAgentConfigs, removeAgentConfigs, detectAgents, type SupportedAgent } from './adapters.js';
-import { createOrientMcpServer } from '@kenwise/daemon';
+import { createOrientMcpServer, buildSessionInstructions } from '@kenwise/daemon';
 import { openDatabase, initDatabase, getRepoDatabasePath, rebuildDatabaseCache, getUserConfigDir, migrateLegacyDataDir } from '@kenwise/core';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,11 +53,23 @@ program
 program
   .command('mcp')
   .description('Run MCP server over stdio for AI coding agents')
-  .action(async () => {
+  // Off by default: in the benchmark (bench/RESULTS.md) a preloaded map saved nothing on
+  // orientation beyond the tools and made single-file lookups about 30% more expensive.
+  .option('--preload-map', 'Send the compact map to the agent at session start (in the MCP instructions)')
+  .action(async (cmdOptions) => {
     const orientDb = await openRepoDatabase(process.cwd());
+    let instructions: string | undefined;
+    if (cmdOptions.preloadMap) {
+      try {
+        instructions = await buildSessionInstructions(orientDb, process.cwd());
+      } catch {
+        instructions = undefined; // the tools still work without the preloaded map
+      }
+    }
     const mcp = createOrientMcpServer({
       orientDb,
-      repoRoot: process.cwd()
+      repoRoot: process.cwd(),
+      instructions
     });
     await mcp.startStdio();
   });

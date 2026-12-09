@@ -190,7 +190,7 @@ export function generateAgentConfig(agent: SupportedAgent, repoRoot: string): Co
     newContent = JSON.stringify(mergedJson, null, 2) + '\n';
   } else if (agent === 'copilot') {
     const copilotSnippet =
-      '\n<!-- KENWISE:START -->\n# Kenwise\nBefore working in this repo, call the kenwise get_map tool. After changing code, call report describing each folder you created or changed.\n<!-- KENWISE:END -->\n';
+      '\n<!-- KENWISE:START -->\n# Kenwise\nFor questions about how this repo is organized or where an area or feature lives, call the kenwise get_map tool first (pass path to zoom in). To find a specific file or symbol, search directly. After changing code, call report describing each folder you created or changed.\n<!-- KENWISE:END -->\n';
     newContent = beforeContent ? beforeContent + copilotSnippet : copilotSnippet.trimStart();
   } else if (agent === 'aider') {
     const aiderSnippet =
